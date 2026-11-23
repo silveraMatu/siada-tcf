@@ -69,6 +69,35 @@ describe('agruparPorOrganismo', () => {
     expect(grupo.rendiciones.map((c) => c.id)).toEqual([3, 1, 4, 2]);
   });
 
+  it('reparte las rendiciones de cada organismo por ejercicio, el más reciente primero', () => {
+    const [grupo] = agruparPorOrganismo([
+      cuenta(1, 10, 'Pirané', 3, 2025),
+      cuenta(2, 10, 'Pirané', 12, 2025),
+      cuenta(3, 10, 'Pirané', 4, 2026),
+      cuenta(4, 10, 'Pirané', 1, 2026),
+    ]);
+
+    expect(
+      grupo.ejercicios.map((e) => [
+        e.ejercicioFiscal,
+        e.rendiciones.map((c) => c.id),
+      ]),
+    ).toEqual([
+      [2026, [3, 4]],
+      [2025, [2, 1]],
+    ]);
+  });
+
+  it('un organismo con un solo ejercicio trae un único grupo', () => {
+    const [grupo] = agruparPorOrganismo([
+      cuenta(1, 10, 'Pirané', 3, 2026),
+      cuenta(2, 10, 'Pirané', 4, 2026),
+    ]);
+
+    expect(grupo.ejercicios).toHaveLength(1);
+    expect(grupo.ejercicios[0].ejercicioFiscal).toBe(2026);
+  });
+
   it('no modifica la lista original', () => {
     const original = [
       cuenta(1, 10, 'Pirané', 3, 2026),

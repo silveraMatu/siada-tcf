@@ -246,6 +246,68 @@ describe('DashboardAuditorPage', () => {
     });
   });
 
+  describe('ejercicio fiscal', () => {
+    const dosEjercicios = () => [
+      cuenta(8, 1, 'Municipalidad de Pirané', 4, 2026),
+      cuenta(9, 1, 'Municipalidad de Pirané', 11, 2025),
+      cuenta(10, 1, 'Municipalidad de Pirané', 12, 2025),
+    ];
+
+    it('con varios ejercicios muestra primero el más reciente y solo sus meses', async () => {
+      vi.mocked(listarCuentasMensuales).mockResolvedValue(dosEjercicios());
+      renderPagina();
+
+      expect(await screen.findByText('Abril 2026')).toBeTruthy();
+      expect(screen.queryByText('Diciembre 2025')).toBeNull();
+      expect(
+        screen
+          .getByRole('button', { name: /^2026/ })
+          .getAttribute('aria-pressed'),
+      ).toBe('true');
+      expect(
+        screen
+          .getByRole('button', { name: /^2025/ })
+          .getAttribute('aria-pressed'),
+      ).toBe('false');
+    });
+
+    it('al elegir otro ejercicio se cambian los meses que se ven', async () => {
+      vi.mocked(listarCuentasMensuales).mockResolvedValue(dosEjercicios());
+      const user = renderPagina();
+
+      await user.click(await screen.findByRole('button', { name: /^2025/ }));
+
+      expect(screen.getByText('Diciembre 2025')).toBeTruthy();
+      expect(screen.getByText('Noviembre 2025')).toBeTruthy();
+      expect(screen.queryByText('Abril 2026')).toBeNull();
+    });
+
+    it('cada ejercicio dice cuántas rendiciones tiene', async () => {
+      vi.mocked(listarCuentasMensuales).mockResolvedValue(dosEjercicios());
+      renderPagina();
+
+      expect(
+        (await screen.findByRole('button', { name: /^2026/ })).textContent,
+      ).toContain('1 rendición');
+      expect(
+        screen.getByRole('button', { name: /^2025/ }).textContent,
+      ).toContain('2 rendiciones');
+    });
+
+    it('con un solo ejercicio no hay nada que elegir', async () => {
+      vi.mocked(listarCuentasMensuales).mockResolvedValue([
+        cuenta(8, 1, 'Municipalidad de Pirané', 4, 2026),
+        cuenta(9, 1, 'Municipalidad de Pirané', 3, 2026),
+      ]);
+      renderPagina();
+
+      expect(await screen.findByText('Abril 2026')).toBeTruthy();
+      expect(
+        screen.queryByRole('group', { name: /Ejercicio fiscal/ }),
+      ).toBeNull();
+    });
+  });
+
   describe('desplegables', () => {
     const dosOrganismos = () => [
       cuenta(8, 1, 'Municipalidad de Pirané', 4, 2026, [
