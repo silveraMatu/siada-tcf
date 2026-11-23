@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ResultadoValidacion } from '../types/auditoria.types';
-import { agruparPorTipo } from './agrupar-reglas';
+import { agruparPorCategoria } from './agrupar-reglas';
 
 const regla = (
   codigoRegla: string,
@@ -26,52 +26,63 @@ const CATORCE = [
   'V6',
   'C1',
   'C2',
+  'C3',
   'C4',
   'C5',
   'C6',
   'P1',
   'P2',
+  'P3',
+  'V7',
   'F1',
 ].map((c) => regla(c));
 
-describe('agruparPorTipo', () => {
-  it('reparte las 14 reglas en V, C, P y F, en ese orden', () => {
-    const grupos = agruparPorTipo([...CATORCE].reverse());
+describe('agruparPorCategoria', () => {
+  it('reparte las 17 reglas por lo que validan, en ese orden', () => {
+    const grupos = agruparPorCategoria([...CATORCE].reverse());
 
     expect(
       grupos.map((g) => [g.titulo, g.resultados.map((r) => r.codigoRegla)]),
     ).toEqual([
-      ['Validaciones internas', ['V1', 'V2', 'V3', 'V4', 'V5', 'V6']],
-      ['Cruces entre libros', ['C1', 'C2', 'C4', 'C5', 'C6']],
-      ['Integridad de cheques', ['P1', 'P2']],
-      ['Coherencia de fechas', ['F1']],
+      ['Saldos y sumas', ['V1', 'V2', 'V3', 'V7']],
+      ['Ejecución del gasto', ['V4', 'V5', 'V6']],
+      ['Cruces de importes', ['C1', 'C2', 'C3', 'C4', 'C5', 'C6']],
+      ['Cheques', ['P1', 'P2']],
+      ['Ingresos del RAI', ['P3']],
+      ['Fechas', ['F1']],
     ]);
   });
 
-  it('ordena por número dentro del grupo (V2 antes que V10)', () => {
-    const [grupo] = agruparPorTipo([regla('V10'), regla('V2'), regla('V1')]);
+  it('ordena por número dentro del grupo', () => {
+    const [grupo] = agruparPorCategoria([
+      regla('C6'),
+      regla('C1'),
+      regla('C3'),
+    ]);
     expect(grupo.resultados.map((r) => r.codigoRegla)).toEqual([
-      'V1',
-      'V2',
-      'V10',
+      'C1',
+      'C3',
+      'C6',
     ]);
   });
 
   it('no devuelve grupos vacíos', () => {
-    expect(agruparPorTipo([regla('F1')]).map((g) => g.clave)).toEqual(['F']);
-    expect(agruparPorTipo([])).toEqual([]);
+    expect(agruparPorCategoria([regla('F1')]).map((g) => g.clave)).toEqual([
+      'fechas',
+    ]);
+    expect(agruparPorCategoria([])).toEqual([]);
   });
 
   it('un código con otra letra va a «Otras reglas» sin perderse', () => {
-    const grupos = agruparPorTipo([regla('V1'), regla('S1')]);
-    expect(grupos.map((g) => g.titulo)).toEqual([
-      'Validaciones internas',
-      'Otras reglas',
+    const grupos = agruparPorCategoria([regla('V1'), regla('S1'), regla('V9')]);
+    expect(grupos.map((g) => [g.titulo, g.resultados.length])).toEqual([
+      ['Saldos y sumas', 1],
+      ['Otras reglas', 2],
     ]);
   });
 
   it('cada grupo trae su propio resumen, con las reglas que no aplican por falta del RACI', () => {
-    const grupos = agruparPorTipo([
+    const grupos = agruparPorCategoria([
       regla('P1', 'FALTAN_LIBROS', ['RACI']),
       regla('P2', 'FALTAN_LIBROS', ['RACI']),
       regla('C1', 'FALTAN_LIBROS', ['RACI', 'INGRESOS_EGRESOS']),
@@ -81,12 +92,12 @@ describe('agruparPorTipo', () => {
       grupos.map((g) => [g.clave, g.resumen]),
     );
 
-    expect(porClave.P).toMatchObject({
+    expect(porClave.cheques).toMatchObject({
       noAplican: 2,
       omitidas: 0,
       verificadas: 0,
     });
-    expect(porClave.C).toMatchObject({
+    expect(porClave.cruces).toMatchObject({
       noAplican: 0,
       omitidas: 1,
       verificadas: 1,

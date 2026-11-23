@@ -9,7 +9,7 @@ import { useLibrosBanco } from '@/features/libro-banco/hooks/useLibrosBanco';
 import { useRaci } from '@/features/raci/hooks/useRaci';
 import { useRai } from '@/features/rai/hooks/useRai';
 import { useEjecucion } from '../hooks/useEjecucion';
-import { agruparPorTipo } from '../lib/agrupar-reglas';
+import { agruparPorCategoria } from '../lib/agrupar-reglas';
 import { librosOpcionalesAusentes } from '../lib/contar-resultado';
 import { filtrarPorEstado, resumirResultados } from '../lib/resumir-resultados';
 import { ubicarObservaciones } from '../lib/ubicar-observaciones';
@@ -98,7 +98,7 @@ export function PanelAuditoria({
   const grupos = useMemo(
     () =>
       resultados
-        ? agruparPorTipo(filtrarPorEstado(resultados, filtroVigente))
+        ? agruparPorCategoria(filtrarPorEstado(resultados, filtroVigente))
         : [],
     [resultados, filtroVigente],
   );

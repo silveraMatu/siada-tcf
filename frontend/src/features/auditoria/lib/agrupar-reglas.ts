@@ -5,36 +5,61 @@ import type {
 import { ordenarPorCodigo, resumirResultados } from './resumir-resultados';
 
 export interface GrupoReglas {
-  /** Letra del tipo de validación, o `otras` para un código que no conocemos. */
+  /** Identificador de la categoría, o `otras` para un código que no conocemos. */
   clave: string;
   titulo: string;
   resultados: ResultadoValidacion[];
   resumen: ResumenResultados;
 }
 
-/** Tipos de validación del motor, en el orden en que se muestran. */
-const TIPOS: { clave: string; titulo: string }[] = [
-  { clave: 'V', titulo: 'Validaciones internas' },
-  { clave: 'C', titulo: 'Cruces entre libros' },
-  { clave: 'P', titulo: 'Integridad de cheques' },
-  { clave: 'F', titulo: 'Coherencia de fechas' },
+/**
+ * Categorías de validación por lo que controlan, en el orden en que se muestran.
+ *
+ * El criterio es de producto y vive acá, no en el motor: al sumar una regla en el backend hay que
+ * ubicarla en esta tabla; si falta, se muestra en «Otras reglas» y no se pierde.
+ */
+const CATEGORIAS: { clave: string; titulo: string; codigos: string[] }[] = [
+  {
+    clave: 'saldos',
+    titulo: 'Saldos y sumas',
+    codigos: ['V1', 'V2', 'V3', 'V7'],
+  },
+  {
+    clave: 'gasto',
+    titulo: 'Ejecución del gasto',
+    codigos: ['V4', 'V5', 'V6'],
+  },
+  {
+    clave: 'cruces',
+    titulo: 'Cruces de importes',
+    codigos: ['C1', 'C2', 'C3', 'C4', 'C5', 'C6'],
+  },
+  { clave: 'cheques', titulo: 'Cheques', codigos: ['P1', 'P2'] },
+  { clave: 'rai', titulo: 'Ingresos del RAI', codigos: ['P3'] },
+  { clave: 'fechas', titulo: 'Fechas', codigos: ['F1'] },
 ];
 
 /**
- * Reparte las reglas por la letra de su código (V, C, P, F) y las ordena dentro de cada grupo por
- * número. Un código con otra letra va a «Otras reglas»; un grupo sin reglas no se devuelve.
+ * Reparte las reglas por lo que validan (saldos, gasto, cruces, cheques, ingresos y fechas) y las ordena
+ * dentro de cada grupo por número. Un código fuera de la tabla va a «Otras reglas»; un grupo sin reglas
+ * no se devuelve.
  */
-export function agruparPorTipo(
+export function agruparPorCategoria(
   resultados: readonly ResultadoValidacion[],
 ): GrupoReglas[] {
-  const conocidas = new Set(TIPOS.map((t) => t.clave));
-  const definiciones = [...TIPOS, { clave: 'otras', titulo: 'Otras reglas' }];
+  const conocidos = new Set(CATEGORIAS.flatMap((c) => c.codigos));
+  const definiciones = [
+    ...CATEGORIAS,
+    { clave: 'otras', titulo: 'Otras reglas', codigos: [] as string[] },
+  ];
 
   return definiciones
-    .map(({ clave, titulo }) => {
+    .map(({ clave, titulo, codigos }) => {
       const delGrupo = resultados.filter((r) => {
-        const letra = r.codigoRegla.charAt(0).toUpperCase();
-        return clave === 'otras' ? !conocidas.has(letra) : letra === clave;
+        const codigo = r.codigoRegla.toUpperCase();
+        return clave === 'otras'
+          ? !conocidos.has(codigo)
+          : codigos.includes(codigo);
       });
       return {
         clave,

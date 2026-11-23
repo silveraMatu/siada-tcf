@@ -507,7 +507,7 @@ describe('con el libro RACI y las 14 reglas', () => {
     } as unknown as RaciGuardado);
   });
 
-  it('agrupa las reglas por tipo (V, C, P, F) y las ordena por código dentro de cada grupo', async () => {
+  it('agrupa las reglas por lo que validan y las ordena por código dentro de cada grupo', async () => {
     renderPanel('EN_AUDITORIA');
 
     const titulos = await reglas();
@@ -519,18 +519,19 @@ describe('con el libro RACI y las 14 reglas', () => {
       expect.stringContaining('Coherencia de fechas'),
     ]);
     for (const nombre of [
-      'Validaciones internas',
-      'Cruces entre libros',
-      'Integridad de cheques',
-      'Coherencia de fechas',
+      'Saldos y sumas',
+      'Ejecución del gasto',
+      'Cruces de importes',
+      'Cheques',
+      'Fechas',
     ]) {
       expect(screen.getByRole('region', { name: nombre })).toBeTruthy();
     }
     // cada grupo resume lo suyo
     expect(
-      within(
-        screen.getByRole('region', { name: 'Integridad de cheques' }),
-      ).getByText('1 no aplica'),
+      within(screen.getByRole('region', { name: 'Cheques' })).getByText(
+        '1 no aplica',
+      ),
     ).toBeTruthy();
   });
 
@@ -696,20 +697,20 @@ describe('con el libro RAI y las 17 reglas', () => {
     } as unknown as RaiGuardado);
   });
 
-  it('V7, C3 y P3 caen en su grupo, junto a las reglas del resto de los libros', async () => {
+  it('V7, C3 y P3 caen cada una en su categoría, junto a las reglas del resto de los libros', async () => {
     renderPanel('EN_AUDITORIA');
 
     const titulos = await reglas();
     expect(titulos.map((h) => h.textContent)).toEqual([
       expect.stringContaining('Saldo de caja'),
-      expect.stringContaining('Secuencia lógica del gasto'),
       expect.stringContaining('Coherencia de suma mensual'),
+      expect.stringContaining('Secuencia lógica del gasto'),
       expect.stringContaining('Ingresos del mes (RAI)'),
       expect.stringContaining('Existencia de ingresos'),
       expect.stringContaining('Coherencia de fechas'),
     ]);
     expect(
-      screen.getByRole('region', { name: 'Integridad de cheques' }),
+      screen.getByRole('region', { name: 'Ingresos del RAI' }),
     ).toBeTruthy();
   });
 
