@@ -314,7 +314,7 @@ describe('DashboardAuditorPage', () => {
       ).toContain('2 rendiciones');
     });
 
-    it('con un solo ejercicio no hay nada que elegir', async () => {
+    it('con un solo ejercicio el selector se muestra igual, ya elegido', async () => {
       vi.mocked(listarCuentasMensuales).mockResolvedValue([
         cuenta(8, 1, 'Municipalidad de Pirané', 4, 2026),
         cuenta(9, 1, 'Municipalidad de Pirané', 3, 2026),
@@ -323,8 +323,35 @@ describe('DashboardAuditorPage', () => {
 
       expect(await screen.findByText('Abril 2026')).toBeTruthy();
       expect(
-        screen.queryByRole('group', { name: /Ejercicio fiscal/ }),
-      ).toBeNull();
+        screen.getByRole('group', { name: /Ejercicio fiscal/ }),
+      ).toBeTruthy();
+      const boton = screen.getByRole('button', { name: /^2026/ });
+      expect(boton.getAttribute('aria-pressed')).toBe('true');
+      expect(boton.textContent).toContain('2 rendiciones');
+    });
+
+    it('el selector está en todas las pestañas: para auditar, en curso y cerradas', async () => {
+      vi.mocked(listarCuentasMensuales).mockResolvedValue([
+        {
+          ...cuenta(1, 1, 'Hospital Central', 3, 2026),
+          estado: 'LISTO_PARA_AUDITAR',
+        },
+        {
+          ...cuenta(2, 1, 'Hospital Central', 2, 2026),
+          estado: 'EN_AUDITORIA',
+        },
+        { ...cuenta(3, 1, 'Hospital Central', 1, 2026), estado: 'AUDITADA' },
+      ]);
+      const user = renderPagina();
+
+      for (const pestana of [/Para auditar/, /En curso/, /Cerradas/]) {
+        await user.click(await screen.findByRole('tab', { name: pestana }));
+        expect(
+          screen.getByRole('group', {
+            name: /Ejercicio fiscal de Hospital Central/,
+          }),
+        ).toBeTruthy();
+      }
     });
   });
 

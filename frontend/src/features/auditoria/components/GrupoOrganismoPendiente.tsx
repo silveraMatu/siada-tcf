@@ -28,8 +28,8 @@ const plural = (n: number, uno: string, varios: string) =>
 
 /**
  * Un organismo con sus rendiciones, desplegable para no repetir ni amontonar el contenido. Adentro se
- * elige primero el ejercicio fiscal y recién debajo aparecen los meses de ese ejercicio; con un solo
- * ejercicio no hay nada que elegir y se muestran sus meses directamente.
+ * elige primero el ejercicio fiscal y recién debajo aparecen los meses de ese ejercicio. El selector se
+ * muestra siempre, también con un solo ejercicio, para que el criterio sea el mismo en todas las pestañas.
  */
 export function GrupoOrganismoPendiente({
   grupo,
@@ -69,40 +69,38 @@ export function GrupoOrganismoPendiente({
               </p>
             </header>
             <CollapsibleContent>
-              {grupo.ejercicios.length > 1 && (
-                <div
-                  role="group"
-                  aria-label={`Ejercicio fiscal de ${grupo.organismoNombre}`}
-                  className="flex flex-wrap items-center gap-2 border-t px-6 py-3"
-                >
-                  <span className="text-sm text-muted-foreground">
-                    Ejercicio fiscal
-                  </span>
-                  {grupo.ejercicios.map((e) => {
-                    const activo =
-                      e.ejercicioFiscal === ejercicio.ejercicioFiscal;
-                    return (
-                      <Button
-                        key={e.ejercicioFiscal}
-                        type="button"
-                        size="sm"
-                        variant={activo ? 'default' : 'outline'}
-                        aria-pressed={activo}
-                        onClick={() => setElegido(e.ejercicioFiscal)}
-                      >
-                        {e.ejercicioFiscal}
-                        <span className="ml-2 text-xs font-normal opacity-80">
-                          {plural(
-                            e.rendiciones.length,
-                            'rendición',
-                            'rendiciones',
-                          )}
-                        </span>
-                      </Button>
-                    );
-                  })}
-                </div>
-              )}
+              <div
+                role="group"
+                aria-label={`Ejercicio fiscal de ${grupo.organismoNombre}`}
+                className="flex flex-wrap items-center gap-2 border-t px-6 py-3"
+              >
+                <span className="text-sm text-muted-foreground">
+                  Ejercicio fiscal
+                </span>
+                {grupo.ejercicios.map((e) => {
+                  const activo =
+                    e.ejercicioFiscal === ejercicio.ejercicioFiscal;
+                  return (
+                    <Button
+                      key={e.ejercicioFiscal}
+                      type="button"
+                      size="sm"
+                      variant={activo ? 'default' : 'outline'}
+                      aria-pressed={activo}
+                      onClick={() => setElegido(e.ejercicioFiscal)}
+                    >
+                      {e.ejercicioFiscal}
+                      <span className="ml-2 text-xs font-normal opacity-80">
+                        {plural(
+                          e.rendiciones.length,
+                          'rendición',
+                          'rendiciones',
+                        )}
+                      </span>
+                    </Button>
+                  );
+                })}
+              </div>
               <ul className="divide-y border-t">
                 {ejercicio.rendiciones.map((cuenta) => (
                   <RendicionPendiente key={cuenta.id} cuenta={cuenta} />
