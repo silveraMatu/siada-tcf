@@ -23,7 +23,28 @@ export class TypeOrmRegistroInformesAdapter implements RegistroInformesPort {
   }
 
   async registrar(emision: EmisionInforme): Promise<void> {
-    await this.repository.insert(emision);
+    //INSERT explícito: `repository.insert` descarta el `id` de una columna autoincremental y usaría el siguiente de la
+    //secuencia, con lo que el N.º impreso en el PDF no coincidiría con el del registro
+    await this.repository.query(
+      `INSERT INTO informes_emitidos
+         (id, hash_sha256, cuenta_mensual_id, organismo_nombre, ejercicio_fiscal, mes, estado_final,
+          emitido_por_id, emitido_por_nombre, emitido_en, version_plantilla, tamano_bytes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [
+        emision.id,
+        emision.hashSha256,
+        emision.cuentaMensualId,
+        emision.organismoNombre,
+        emision.ejercicioFiscal,
+        emision.mes,
+        emision.estadoFinal,
+        emision.emitidoPorId,
+        emision.emitidoPorNombre,
+        emision.emitidoEn,
+        emision.versionPlantilla,
+        emision.tamanoBytes,
+      ],
+    );
   }
 
   async buscarPorHash(hashSha256: string): Promise<EmisionInforme | null> {

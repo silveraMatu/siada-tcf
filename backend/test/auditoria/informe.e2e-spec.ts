@@ -271,6 +271,25 @@ describe('Informe de la auditoría cerrada (e2e)', () => {
       ]);
     });
 
+    it('el N.º que sale impreso (el de la bitácora) es el mismo con el que queda registrado y el que devuelve la verificación', async () => {
+      const original = (await pdf().expect(200)).body as Buffer;
+      const huella = createHash('sha256').update(original).digest('hex');
+
+      const [evento] = await dataSource.query(
+        `SELECT detalle FROM registro_actividad
+         WHERE accion = 'INFORME_GENERADO' AND cuenta_mensual_id = $1 ORDER BY id DESC LIMIT 1`,
+        [cuentaId],
+      );
+      const [fila] = await dataSource.query(
+        `SELECT id FROM informes_emitidos WHERE hash_sha256 = $1`,
+        [huella],
+      );
+      const verificado = await verificar(original, auditor.bearer).expect(200);
+
+      expect(fila.id).toBe(evento.detalle.numeroInforme);
+      expect(verificado.body.informe.numero).toBe(evento.detalle.numeroInforme);
+    });
+
     it('un informe emitido se verifica como original; con un byte cambiado, ya no', async () => {
       const original = (await pdf().expect(200)).body as Buffer;
 
