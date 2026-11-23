@@ -202,6 +202,24 @@ export async function obtenerOrganismoRaiId(
   return creado.id;
 }
 
+//organismo propio del e2e del informe de auditoría: su mes 1 no lo toca ningún otro spec
+export async function obtenerOrganismoInformeId(
+  dataSource: DataSource,
+): Promise<number> {
+  const nombre = '__E2E__ Organismo Informe';
+  const existente = await dataSource.query(
+    `SELECT id FROM organismos WHERE nombre = $1 LIMIT 1`,
+    [nombre],
+  );
+  if (existente.length) return existente[0].id;
+
+  const [creado] = await dataSource.query(
+    `INSERT INTO organismos (nombre, rubro, active) VALUES ($1, 'OTROS', true) RETURNING id`,
+    [nombre],
+  );
+  return creado.id;
+}
+
 //organismo propio del e2e de las reglas del RACI: sus meses no los usa ningún otro spec
 export async function obtenerOrganismoReglasRaciId(
   dataSource: DataSource,

@@ -1,0 +1,47 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import {
+  RegistroInformesPort,
+  type EmisionInforme,
+} from '../../../../application/ports/out/registro-informes.port.js';
+import { InformeEmitidoEntity } from '../../../entities/informe-emitido.entity.js';
+
+@Injectable()
+export class TypeOrmRegistroInformesAdapter implements RegistroInformesPort {
+  constructor(
+    @InjectRepository(InformeEmitidoEntity)
+    private readonly repository: Repository<InformeEmitidoEntity>,
+  ) {}
+
+  async reservarNumero(): Promise<number> {
+    //la secuencia de la clave primaria: el N.º queda reservado aunque la emisión después falle
+    const filas: { numero: string }[] = await this.repository.query(
+      `SELECT nextval(pg_get_serial_sequence('informes_emitidos', 'id')) AS numero`,
+    );
+    return Number(filas[0].numero);
+  }
+
+  async registrar(emision: EmisionInforme): Promise<void> {
+    await this.repository.insert(emision);
+  }
+
+  async buscarPorHash(hashSha256: string): Promise<EmisionInforme | null> {
+    const fila = await this.repository.findOneBy({ hashSha256 });
+    if (!fila) return null;
+    return {
+      id: fila.id,
+      hashSha256: fila.hashSha256,
+      cuentaMensualId: fila.cuentaMensualId,
+      organismoNombre: fila.organismoNombre,
+      ejercicioFiscal: fila.ejercicioFiscal,
+      mes: fila.mes,
+      estadoFinal: fila.estadoFinal,
+      emitidoPorId: fila.emitidoPorId,
+      emitidoPorNombre: fila.emitidoPorNombre,
+      emitidoEn: fila.emitidoEn,
+      versionPlantilla: fila.versionPlantilla,
+      tamanoBytes: fila.tamanoBytes,
+    };
+  }
+}

@@ -6,12 +6,14 @@ import {
   HttpStatus,
   Param,
   Post,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiForbiddenResponse,
   ApiOperation,
+  ApiProduces,
   ApiResponse,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -22,6 +24,8 @@ import { RolesGuard } from '../../../auth/infrastructure/security/roles.guard.js
 import { UsuarioActual } from '../../../auth/infrastructure/security/usuario-actual.decorator.js';
 import type { UsuarioAutenticado } from '../../../auth/infrastructure/security/usuario-autenticado.js';
 import { Rol } from '../../../usuarios/domain/enums/rol.enum.js';
+import { EmitirInformePdfUseCase } from '../../application/use-cases/emitir-informe-pdf.use-case.js';
+import { GenerarAnexoExcelUseCase } from '../../application/use-cases/generar-anexo-excel.use-case.js';
 import { CerrarAuditoriaUseCase } from '../../application/use-cases/cerrar-auditoria.use-case.js';
 import { EjecutarAuditoriaUseCase } from '../../application/use-cases/ejecutar-auditoria.use-case.js';
 import { ObtenerEjecucionUseCase } from '../../application/use-cases/obtener-ejecucion.use-case.js';
@@ -60,6 +64,8 @@ export class AuditoriaController {
     private readonly obtenerEjecucionUseCase: ObtenerEjecucionUseCase,
     private readonly cerrarAuditoriaUseCase: CerrarAuditoriaUseCase,
     private readonly listarObservacionesUseCase: ListarObservacionesUseCase,
+    private readonly emitirInformePdfUseCase: EmitirInformePdfUseCase,
+    private readonly generarAnexoExcelUseCase: GenerarAnexoExcelUseCase,
   ) {}
 
   private toResultadoResponse(
@@ -222,5 +228,81 @@ export class AuditoriaController {
     return this.toEjecucionResponse(
       await this.obtenerEjecucionUseCase.execute(cuentaMensualId, actor),
     );
+  }
+
+  @Get('informe/pdf')
+  @Registrar(AccionActividad.INFORME_GENERADO, {
+    entidad: TipoEntidadActividad.CUENTA_MENSUAL,
+    idParam: 'cuentaMensualId',
+    cuentaParam: 'cuentaMensualId',
+  })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Emitir el informe de la auditoría cerrada, en PDF',
+    description:
+      'Identificación y trazabilidad, resumen ejecutivo, hallazgos confirmados y descartados con su movimiento, conclusión del auditor y bloque de firma. Los textos están escritos de antemano: solo cambian las cantidades y los importes. Cada emisión deja registrada la huella del PDF (no el archivo) para poder verificar después que no fue alterado.',
+  })
+  @ApiProduces('application/pdf')
+  @ApiResponse({ status: 200, description: 'El PDF, como descarga' })
+  @ApiResponse({ status: 404, description: 'La Cuenta Mensual no existe' })
+  @ApiResponse({
+    status: 409,
+    description: 'La auditoría de la rendición todavía no está cerrada',
+  })
+  async informePdf(
+    @Param() { cuentaMensualId }: AuditoriaParamsDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<StreamableFile> {
+    const { contenido, nombreArchivo } =
+      await this.emitirInformePdfUseCase.execute(cuentaMensualId, {
+        usuarioId: usuario.id,
+        roles: usuario.roles,
+        nombre: usuario.nombre,
+        apellido: usuario.apellido,
+      });
+    return new StreamableFile(contenido, {
+      type: 'application/pdf',
+      disposition: `attachment; filename="${nombreArchivo}"`,
+      length: contenido.length,
+    });
+  }
+
+  @Get('informe/excel')
+  @Registrar(AccionActividad.INFORME_GENERADO, {
+    entidad: TipoEntidadActividad.CUENTA_MENSUAL,
+    idParam: 'cuentaMensualId',
+    cuentaParam: 'cuentaMensualId',
+  })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Descargar el anexo de datos del informe, en Excel',
+    description:
+      'Una hoja con el resumen y otra con un hallazgo por fila, para filtrar y ordenar. Es un anexo de trabajo: no se verifica, el documento oficial es el PDF.',
+  })
+  @ApiProduces(
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  )
+  @ApiResponse({ status: 200, description: 'El Excel, como descarga' })
+  @ApiResponse({ status: 404, description: 'La Cuenta Mensual no existe' })
+  @ApiResponse({
+    status: 409,
+    description: 'La auditoría de la rendición todavía no está cerrada',
+  })
+  async informeExcel(
+    @Param() { cuentaMensualId }: AuditoriaParamsDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<StreamableFile> {
+    const { contenido, nombreArchivo } =
+      await this.generarAnexoExcelUseCase.execute(cuentaMensualId, {
+        usuarioId: usuario.id,
+        roles: usuario.roles,
+        nombre: usuario.nombre,
+        apellido: usuario.apellido,
+      });
+    return new StreamableFile(contenido, {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      disposition: `attachment; filename="${nombreArchivo}"`,
+      length: contenido.length,
+    });
   }
 }
