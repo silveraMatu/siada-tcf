@@ -13,6 +13,7 @@ import { MESES } from '@/features/cuentas/constants';
 import type { CuentaMensualListada } from '@/features/cuentas/types';
 import { LibrosDeRendicion } from '@/features/libro-banco/components/LibrosDeRendicion';
 import { describirLibrosCargados } from '@/features/libro-banco/lib/formato-libro';
+import { BotonesInforme } from './BotonesInforme';
 
 /** Qué ofrece el botón según hasta dónde llegó el auditor con esa rendición. */
 function accionDe(estado: string): string {
@@ -36,6 +37,9 @@ export function RendicionPendiente({
   const accion = accionDe(cuenta.estado);
   // las pendientes son todas «Listo para auditar»: solo las demás necesitan decir en qué estado están
   const mostrarEstado = cuenta.estado !== 'LISTO_PARA_AUDITAR';
+  // el informe existe cuando la auditoría se cerró
+  const cerrada =
+    cuenta.estado === 'AUDITADA' || cuenta.estado === 'CON_OBSERVACIONES';
 
   return (
     <li>
@@ -51,16 +55,24 @@ export function RendicionPendiente({
               {mostrarEstado && <EstadoBadge estado={cuenta.estado} />}
             </p>
           </div>
-          {/* por encima del área clicable del encabezado, para que siga siendo un botón aparte */}
-          <Button asChild className="relative z-10 w-full sm:w-auto">
-            <Link
-              to={`/auditoria/cuenta/${cuenta.id}`}
-              aria-label={`${accion} de ${cuenta.organismoNombre}, ${periodo}`}
-            >
-              {accion}
-              <ArrowRight />
-            </Link>
-          </Button>
+          {/* por encima del área clicable del encabezado, para que sigan siendo botones aparte */}
+          <div className="relative z-10 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+            {cerrada && (
+              <BotonesInforme
+                cuentaMensualId={cuenta.id}
+                descripcion={`${cuenta.organismoNombre}, ${periodo}`}
+              />
+            )}
+            <Button asChild className="w-full sm:w-auto">
+              <Link
+                to={`/auditoria/cuenta/${cuenta.id}`}
+                aria-label={`${accion} de ${cuenta.organismoNombre}, ${periodo}`}
+              >
+                {accion}
+                <ArrowRight />
+              </Link>
+            </Button>
+          </div>
         </div>
 
         <CollapsibleContent>

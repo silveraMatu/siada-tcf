@@ -65,15 +65,17 @@ describe('filtrarNavegacion', () => {
       '/asignacion-auditores',
       '/responsables',
       '/auditoria',
+      '/verificar-informe',
       '/asistente',
       '/admin/usuarios',
     ]);
   });
 
-  it('JUEZ_TRAMITE ve organismos y la asignación de auditores (el panel de auditoría es de AUDITOR y ADMIN)', () => {
+  it('JUEZ_TRAMITE ve organismos, la asignación de auditores y la verificación de informes (el panel de auditoría es de AUDITOR y ADMIN)', () => {
     expect(rutasVisibles(['JUEZ_TRAMITE'])).toEqual([
       '/organismos',
       '/asignacion-auditores',
+      '/verificar-informe',
     ]);
   });
 
@@ -82,8 +84,12 @@ describe('filtrarNavegacion', () => {
     expect(rutasVisibles(['ADMIN'])).not.toContain('/actividad');
   });
 
-  it('AUDITOR ve auditoría y el copiloto', () => {
-    expect(rutasVisibles(['AUDITOR'])).toEqual(['/auditoria', '/asistente']);
+  it('AUDITOR ve auditoría, la verificación de informes y el copiloto', () => {
+    expect(rutasVisibles(['AUDITOR'])).toEqual([
+      '/auditoria',
+      '/verificar-informe',
+      '/asistente',
+    ]);
   });
 
   it('RESPONSABLE solo ve la ingesta de libro banco', () => {
@@ -94,6 +100,7 @@ describe('filtrarNavegacion', () => {
     expect(rutasVisibles(['RESPONSABLE', 'AUDITOR'])).toEqual([
       '/libro-banco',
       '/auditoria',
+      '/verificar-informe',
       '/asistente',
     ]);
   });

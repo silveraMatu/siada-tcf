@@ -133,6 +133,23 @@ describe('CierreAuditoria', () => {
     expect(screen.queryByLabelText('Conclusión')).toBeNull();
   });
 
+  it('una auditoría cerrada ofrece el informe en PDF y el anexo en Excel; una en curso, no', () => {
+    renderCierre(
+      {
+        ...conConteo(0, 1, 1),
+        cerradaEn: '2026-10-26T16:00:00.000Z',
+        estadoFinal: 'CON_OBSERVACIONES',
+      },
+      false,
+    );
+    expect(screen.getByRole('button', { name: /^Informe PDF/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Anexo Excel/ })).toBeTruthy();
+
+    cleanup();
+    renderCierre(conConteo(0, 1, 1));
+    expect(screen.queryByRole('button', { name: /^Informe PDF/ })).toBeNull();
+  });
+
   it('si no está en curso ni cerrada no muestra nada', () => {
     const { container } = renderCierre(conConteo(1, 0, 0), false);
 

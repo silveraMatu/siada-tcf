@@ -4,6 +4,7 @@ import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { rolesPermitidos } from '@/components/layout/navigation';
 import { AsistentePage } from '@/features/asistente/components/AsistentePage';
 import { AuditarCuentaPage } from '@/features/auditoria/components/AuditarCuentaPage';
+import { VerificarInformePage } from '@/features/auditoria/components/VerificarInformePage';
 import { DashboardAuditorPage } from '@/features/auditoria/components/DashboardAuditorPage';
 import { LoginPage } from '@/features/auth/components/LoginPage';
 import { RegistroPage } from '@/features/auth/components/RegistroPage';
@@ -57,6 +58,9 @@ export const rutas: RouteObject[] = [
       seccion('/auditoria', [
         { path: 'auditoria', element: <DashboardAuditorPage /> },
         { path: 'auditoria/cuenta/:id', element: <AuditarCuentaPage /> },
+      ]),
+      seccion('/verificar-informe', [
+        { path: 'verificar-informe', element: <VerificarInformePage /> },
       ]),
       seccion('/asistente', [
         { path: 'asistente', element: <AsistentePage /> },

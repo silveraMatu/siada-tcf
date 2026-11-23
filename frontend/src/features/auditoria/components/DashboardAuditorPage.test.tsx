@@ -127,6 +127,26 @@ describe('DashboardAuditorPage', () => {
       expect(screen.getByRole('tab', { name: /Cerradas\s*2/ })).toBeTruthy();
     });
 
+    it('el informe se ofrece solo en las rendiciones con la auditoría cerrada', async () => {
+      vi.mocked(listarCuentasMensuales).mockResolvedValue([
+        enEstado(2, 'EN_AUDITORIA'),
+        enEstado(3, 'AUDITADA'),
+        enEstado(4, 'CON_OBSERVACIONES'),
+      ]);
+      const user = renderPagina();
+
+      await user.click(await screen.findByRole('tab', { name: /Cerradas/ }));
+      expect(
+        screen.getAllByRole('button', { name: /^Informe PDF/ }),
+      ).toHaveLength(2);
+      expect(
+        screen.getAllByRole('button', { name: /^Anexo Excel/ }),
+      ).toHaveLength(2);
+
+      await user.click(screen.getByRole('tab', { name: /En curso/ }));
+      expect(screen.queryByRole('button', { name: /^Informe PDF/ })).toBeNull();
+    });
+
     it('abre en la primera pestaña que tiene rendiciones y cada una ofrece su acción', async () => {
       vi.mocked(listarCuentasMensuales).mockResolvedValue([
         enEstado(2, 'EN_AUDITORIA'),

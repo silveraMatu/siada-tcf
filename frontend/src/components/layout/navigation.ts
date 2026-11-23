@@ -4,6 +4,7 @@ import {
   Building2,
   ClipboardCheck,
   FileSpreadsheet,
+  ShieldCheck,
   UserCheck,
   UserCog,
   Users,
@@ -58,6 +59,12 @@ export const navigationGroups: readonly NavGroup[] = [
         label: 'Auditoría',
         icon: ClipboardCheck,
         allowedRoles: ['AUDITOR', 'ADMIN'],
+      },
+      {
+        to: '/verificar-informe',
+        label: 'Verificar informe',
+        icon: ShieldCheck,
+        allowedRoles: ['AUDITOR', 'ADMIN', 'JUEZ_TRAMITE'],
       },
       {
         to: '/asistente',

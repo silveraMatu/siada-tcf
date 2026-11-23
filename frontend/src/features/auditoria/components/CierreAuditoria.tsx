@@ -17,6 +17,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { EstadoBadge } from '@/features/cuentas/components/EstadoBadge';
 import { useCerrarAuditoria } from '../hooks/useCerrarAuditoria';
+import { BotonesInforme } from './BotonesInforme';
 import type { Ejecucion } from '../types/auditoria.types';
 
 const MAX_CONCLUSION = 5000;
@@ -89,6 +90,10 @@ export function CierreAuditoria({
             </p>
           </div>
         )}
+        <BotonesInforme
+          cuentaMensualId={cuentaMensualId}
+          descripcion="esta rendición"
+        />
       </section>
     );
   }
