@@ -158,8 +158,9 @@ export class PdfKitInformeAdapter implements GeneradorPdfInformePort {
     doc.moveDown(1);
   }
 
-  private titulo(doc: Doc, texto: string): void {
-    this.asegurar(doc, 60);
+  //`espacio` es lo que debe quedar libre en la página para que el título no se quede solo al pie
+  private titulo(doc: Doc, texto: string, espacio = 60): void {
+    this.asegurar(doc, espacio);
     doc.moveDown(0.6);
     doc.font(NEGRITA).fontSize(12).fillColor(COLOR.acento).text(texto);
     const y = doc.y + 2;
@@ -317,7 +318,7 @@ export class PdfKitInformeAdapter implements GeneradorPdfInformePort {
     vacio: string,
   ): void {
     const numeroSeccion = titulo.includes('confirmadas') ? 3 : 4;
-    this.titulo(doc, `${numeroSeccion}. ${titulo}`);
+    this.titulo(doc, `${numeroSeccion}. ${titulo}`, 150);
     if (hallazgos.length === 0) {
       doc.font(BASE).fontSize(9.5).fillColor(COLOR.suave).text(vacio, MARGEN);
       return;

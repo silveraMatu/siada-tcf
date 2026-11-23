@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { informeEjemplo } from './informe-ejemplo.js';
 import {
+  desdeHoraDeBase,
   formatearFechaLibro,
   formatearMomento,
   formatearMonto,
@@ -98,6 +99,16 @@ describe('textos del informe', () => {
 });
 
 describe('formato', () => {
+  it('la hora de una columna sin zona se toma como UTC, sea cual sea la zona del servidor', () => {
+    // el driver leyó «20:41» como hora local: los componentes locales son los que guardó la base
+    const leida = new Date(2026, 10, 23, 20, 41, 0);
+
+    expect(desdeHoraDeBase(leida)?.toISOString()).toBe(
+      '2026-11-23T20:41:00.000Z',
+    );
+    expect(desdeHoraDeBase(null)).toBeNull();
+  });
+
   it('un instante se muestra en la hora de Argentina, con el año completo', () => {
     expect(formatearMomento(new Date('2026-11-23T20:00:00Z'))).toBe(
       '23/11/2026 17:00',

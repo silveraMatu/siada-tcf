@@ -53,3 +53,21 @@ export function nombreCompleto(
 export function periodo(mes: number, ejercicioFiscal: number): string {
   return `${MESES[mes - 1] ?? `Mes ${mes}`} ${ejercicioFiscal}`;
 }
+
+//Las columnas `fecha_creacion` de los libros son `timestamp` sin zona: la base guarda la hora UTC y el driver la lee como
+//si fuera la hora del servidor. Para que el instante sea el correcto se toman esos componentes como UTC; si el servidor
+//ya está en UTC no cambia nada. Las columnas `timestamptz` (presentación, ejecución, cierre) no lo necesitan.
+export function desdeHoraDeBase(fecha: Date | null | undefined): Date | null {
+  if (!fecha) return null;
+  return new Date(
+    Date.UTC(
+      fecha.getFullYear(),
+      fecha.getMonth(),
+      fecha.getDate(),
+      fecha.getHours(),
+      fecha.getMinutes(),
+      fecha.getSeconds(),
+      fecha.getMilliseconds(),
+    ),
+  );
+}

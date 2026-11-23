@@ -13,7 +13,7 @@ export const VerificacionInformeResponseSchema = z.object({
       mes: z.number().int(),
       estadoFinal: z.string(),
       emitidoPor: z.string(),
-      emitidoEn: z.date(),
+      emitidoEn: z.iso.datetime(),
     })
     .optional()
     .describe('Solo si es original: datos básicos de la emisión'),

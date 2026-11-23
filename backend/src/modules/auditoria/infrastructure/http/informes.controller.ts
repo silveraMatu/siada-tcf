@@ -92,7 +92,7 @@ export class InformesController {
         mes: emision.mes,
         estadoFinal: emision.estadoFinal,
         emitidoPor: emision.emitidoPorNombre,
-        emitidoEn: emision.emitidoEn,
+        emitidoEn: emision.emitidoEn.toISOString(),
       },
     };
   }

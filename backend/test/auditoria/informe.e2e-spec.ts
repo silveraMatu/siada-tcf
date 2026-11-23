@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { createHash } from 'node:crypto';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
@@ -322,6 +323,23 @@ describe('Informe de la auditoría cerrada (e2e)', () => {
       ).expect(200);
 
       expect(res.body).toEqual({ original: false });
+    });
+  });
+
+  describe('documentación', () => {
+    it('Swagger puede describir los endpoints del informe (un tipo que no sea JSON, como Date, hace fallar el arranque)', () => {
+      const documento = SwaggerModule.createDocument(
+        app,
+        new DocumentBuilder().setTitle('e2e').build(),
+      );
+
+      expect(Object.keys(documento.paths)).toEqual(
+        expect.arrayContaining([
+          '/api/v1/auditoria/cuentas-mensuales/{cuentaMensualId}/informe/pdf',
+          '/api/v1/auditoria/cuentas-mensuales/{cuentaMensualId}/informe/excel',
+          '/api/v1/auditoria/informes/verificar',
+        ]),
+      );
     });
   });
 

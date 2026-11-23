@@ -13,6 +13,7 @@ import { EstadoCuentaMensual } from '../../../cuentas/domain/enums/estado-cuenta
 import { OrganismoRepositoryPort } from '../../../organismos/application/ports/out/organismo-repository.port.js';
 import { ContextoActividadPort } from '../../../registro-actividad/application/ports/out/contexto-actividad.port.js';
 import { armarInforme } from '../../domain/informe/armar-informe.js';
+import { desdeHoraDeBase } from '../../domain/informe/formato-informe.js';
 import type {
   EstadoFinalInforme,
   InformeAuditoria,
@@ -37,7 +38,7 @@ function librosDelInforme(documentos: DocumentosAuditables): LibroInforme[] {
       libro: LibroOrigen.LIBRO_BANCO,
       numeroCuentaCte: banco.numeroCuentaCte,
       subidoPor: banco.subidoPor ?? null,
-      subidoEn: banco.fechaCreacion ?? null,
+      subidoEn: desdeHoraDeBase(banco.fechaCreacion),
       hashContenido: banco.hashContenido ?? null,
     });
   }
@@ -47,7 +48,7 @@ function librosDelInforme(documentos: DocumentosAuditables): LibroInforme[] {
       libro: LibroOrigen.INGRESOS_EGRESOS,
       numeroCuentaCte: ie.numeroCuentaCte,
       subidoPor: ie.subidoPor ?? null,
-      subidoEn: ie.fechaCreacion ?? null,
+      subidoEn: desdeHoraDeBase(ie.fechaCreacion),
       hashContenido: ie.hashContenido ?? null,
     });
   }
@@ -60,7 +61,7 @@ function librosDelInforme(documentos: DocumentosAuditables): LibroInforme[] {
       libro,
       numeroCuentaCte: null,
       subidoPor: documento.subidoPor ?? null,
-      subidoEn: documento.fechaCreacion ?? null,
+      subidoEn: desdeHoraDeBase(documento.fechaCreacion),
       hashContenido: documento.hashContenido ?? null,
     });
   }
