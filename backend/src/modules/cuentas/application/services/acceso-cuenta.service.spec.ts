@@ -62,6 +62,45 @@ const servicio = new AccesoCuentaService(
 const actor = (...roles: Rol[]): ActorAcceso => ({ usuarioId: USUARIO, roles });
 
 describe('AccesoCuentaService', () => {
+  describe('puedeVerResultados', () => {
+    it('ADMIN y JUEZ_TRAMITE ven el resultado de cualquier organismo', async () => {
+      for (const rol of [Rol.ADMIN, Rol.JUEZ_TRAMITE]) {
+        expect(
+          await servicio.puedeVerResultados(actor(rol), OTRO_ORGANISMO),
+        ).toBe(true);
+      }
+    });
+
+    it('un AUDITOR solo ve el resultado de los organismos que tiene asignados', async () => {
+      expect(
+        await servicio.puedeVerResultados(actor(Rol.AUDITOR), ORGANISMO),
+      ).toBe(true);
+      expect(
+        await servicio.puedeVerResultados(actor(Rol.AUDITOR), OTRO_ORGANISMO),
+      ).toBe(false);
+    });
+
+    it('el RESPONSABLE y el SUPERVISOR no, ni siquiera en su propio organismo', async () => {
+      for (const rol of [Rol.RESPONSABLE, Rol.SUPERVISOR]) {
+        expect(await servicio.puedeVerResultados(actor(rol), ORGANISMO)).toBe(
+          false,
+        );
+      }
+    });
+
+    it('sin organismo nadie puede', async () => {
+      expect(await servicio.puedeVerResultados(actor(Rol.ADMIN), null)).toBe(
+        false,
+      );
+    });
+
+    it('el JUEZ_TRAMITE no puede leer los libros: puedeLeer sigue sin darle acceso', async () => {
+      expect(await servicio.puedeLeer(actor(Rol.JUEZ_TRAMITE), ORGANISMO)).toBe(
+        false,
+      );
+    });
+  });
+
   describe('puedeLeer', () => {
     it('un ADMIN puede leer cualquier organismo', async () => {
       expect(await servicio.puedeLeer(actor(Rol.ADMIN), OTRO_ORGANISMO)).toBe(

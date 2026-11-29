@@ -47,6 +47,29 @@ export class AccesoCuentaService {
     );
   }
 
+  //¿puede ver el RESULTADO de la auditoría de un organismo (hallazgos e informe), no sus libros? Es un permiso más
+  //angosto que `puedeLeer`: además de ADMIN y del auditor asignado lo tiene el JUEZ_TRAMITE, que supervisa a todos los
+  //auditores pero nunca ve los libros. No lo tiene el RESPONSABLE (el informe no es suyo)
+  async puedeVerResultados(
+    actor: ActorAcceso,
+    organismoId: number | null,
+  ): Promise<boolean> {
+    if (organismoId === null) return false;
+    if (
+      actor.roles.includes(Rol.ADMIN) ||
+      actor.roles.includes(Rol.JUEZ_TRAMITE)
+    ) {
+      return true;
+    }
+    return (
+      actor.roles.includes(Rol.AUDITOR) &&
+      (await this.organismoRepository.esAuditorDelOrganismo(
+        actor.usuarioId,
+        organismoId,
+      ))
+    );
+  }
+
   //ids de los organismos que puede ver en un listado; null = todos (ADMIN)
   async organismosVisibles(actor: ActorAcceso): Promise<number[] | null> {
     if (actor.roles.includes(Rol.ADMIN)) return null;

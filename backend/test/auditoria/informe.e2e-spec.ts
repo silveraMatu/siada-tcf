@@ -184,7 +184,6 @@ describe('Informe de la auditoría cerrada (e2e)', () => {
       await excel(null).expect(401);
       for (const bearer of [
         await crearSesionConRol(app, 'RESPONSABLE'),
-        await crearSesionConRol(app, 'JUEZ_TRAMITE'),
         await crearSesionConRol(app, 'SUPERVISOR'),
         //un auditor al que no le asignaron el organismo
         (await crearAuditorConSesion(app)).bearer,
@@ -192,6 +191,35 @@ describe('Informe de la auditoría cerrada (e2e)', () => {
         await pdf(bearer).expect(403);
         await excel(bearer).expect(403);
       }
+    });
+
+    it('el juez de trámite baja el PDF de cualquier organismo (queda registrado) pero no el Excel ni los libros', async () => {
+      const juez = await crearSesionConRol(app, 'JUEZ_TRAMITE');
+      const antes = await dataSource.query(
+        `SELECT count(*)::int AS n FROM informes_emitidos WHERE cuenta_mensual_id = $1`,
+        [cuentaId],
+      );
+
+      const res = await pdf(juez).expect(200);
+
+      expect(res.headers['content-type']).toMatch(/application\/pdf/);
+      expect((res.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+      const despues = await dataSource.query(
+        `SELECT count(*)::int AS n FROM informes_emitidos WHERE cuenta_mensual_id = $1`,
+        [cuentaId],
+      );
+      expect(despues[0].n).toBe(antes[0].n + 1);
+      //el Excel sigue siendo del auditor y del admin
+      await excel(juez).expect(403);
+      //y los libros siguen cerrados para el juez
+      await api()
+        .get(`/api/v1/cuentas-mensuales/${cuentaId}/libro-banco`)
+        .set('Authorization', juez)
+        .expect(403);
+      await api()
+        .get(`/api/v1/cuentas-mensuales/${cuentaId}/ingresos-egresos`)
+        .set('Authorization', juez)
+        .expect(403);
     });
 
     it('404 si la cuenta no existe y 400 si el id es inválido', async () => {

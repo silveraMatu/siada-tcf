@@ -98,7 +98,8 @@ export class ObtenerInformeUseCase {
     const organismoId =
       await this.cuentaMensualRepository.obtenerOrganismoId(cuentaMensualId);
     if (organismoId !== null) this.actividad.organismo(organismoId);
-    if (!(await this.accesoCuenta.puedeLeer(actor, organismoId))) {
+    //el informe es el resultado de la auditoría, no los libros: lo puede ver también el juez de trámite
+    if (!(await this.accesoCuenta.puedeVerResultados(actor, organismoId))) {
       throw new ForbiddenException(
         'La Cuenta Mensual no pertenece a un organismo al que tenga acceso.',
       );

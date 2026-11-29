@@ -231,6 +231,8 @@ export class AuditoriaController {
   }
 
   @Get('informe/pdf')
+  //a nivel de método: el controlador es de ADMIN y AUDITOR; el juez de trámite solo puede bajar el PDF (el Excel es del auditor)
+  @Roles(Rol.ADMIN, Rol.AUDITOR, Rol.JUEZ_TRAMITE)
   @Registrar(AccionActividad.INFORME_GENERADO, {
     entidad: TipoEntidadActividad.CUENTA_MENSUAL,
     idParam: 'cuentaMensualId',
@@ -240,7 +242,7 @@ export class AuditoriaController {
   @ApiOperation({
     summary: 'Emitir el informe de la auditoría cerrada, en PDF',
     description:
-      'Identificación y trazabilidad, resumen ejecutivo, hallazgos confirmados y descartados con su movimiento, conclusión del auditor y bloque de firma. Los textos están escritos de antemano: solo cambian las cantidades y los importes. Cada emisión deja registrada la huella del PDF (no el archivo) para poder verificar después que no fue alterado.',
+      'Para ADMIN, el AUDITOR asignado o el JUEZ_TRAMITE (que ve el resultado de todos los organismos, nunca los libros). Identificación y trazabilidad, resumen ejecutivo, hallazgos confirmados y descartados con su movimiento, conclusión del auditor y bloque de firma. Los textos están escritos de antemano: solo cambian las cantidades y los importes. Cada emisión deja registrada la huella del PDF (no el archivo) para poder verificar después que no fue alterado.',
   })
   @ApiProduces('application/pdf')
   @ApiResponse({ status: 200, description: 'El PDF, como descarga' })
