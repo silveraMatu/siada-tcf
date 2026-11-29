@@ -44,6 +44,28 @@ export const PasoAsistenteSchema = z.object({
     .describe('Había más registros que los que analizó el agente'),
 });
 
+export const GraficoAsistenteSchema = z.object({
+  id: z.string().describe('Es el mismo id del paso que produjo el gráfico'),
+  tipo: z.enum(['barras', 'torta', 'linea']).describe('Tipo de gráfico'),
+  titulo: z.string().describe('Título, en texto plano'),
+  categorias: z
+    .array(z.string())
+    .describe('Una por punto o barra (hasta 50), en texto plano'),
+  series: z
+    .array(
+      z.object({
+        nombre: z.string().describe('Nombre legible de la serie'),
+        valores: z
+          .array(z.number())
+          .describe('Un valor por categoría, en el mismo orden'),
+      }),
+    )
+    .describe('De 1 a 3 series; una torta lleva una sola'),
+  parcial: z
+    .boolean()
+    .describe('La consulta tenía más datos y el gráfico muestra solo los primeros'),
+});
+
 export const RespuestaAsistenteSchema = z.object({
   respuesta: z.string().describe('Respuesta del copiloto'),
   organismoId: z
@@ -57,6 +79,11 @@ export const RespuestaAsistenteSchema = z.object({
     .array(PasoAsistenteSchema)
     .describe(
       'Razonamiento del agente en lenguaje natural, en orden (incluye los intentos que fallaron); vacío si no consultó nada. Nunca trae SQL ni datos',
+    ),
+  graficos: z
+    .array(GraficoAsistenteSchema)
+    .describe(
+      'Gráficos que el auditor pidió, armados con los datos del organismo; vacío si no pidió ninguno',
     ),
 });
 

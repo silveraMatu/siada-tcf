@@ -22,6 +22,7 @@ import {
   AsistenteIAPort,
   type ConsultaIA,
   type EventoIA,
+  type GraficoIA,
   type PasoIA,
   type RespuestaIA,
 } from '../ports/out/asistente-ia.port.js';
@@ -44,6 +45,8 @@ export interface RespuestaAsistente {
   organismoId: number | null;
   //lo que hizo el modelo para llegar a la respuesta, en lenguaje natural (vacío si no consultó nada)
   pasos: PasoIA[];
+  //los gráficos que pidió el auditor (vacío si no pidió ninguno)
+  graficos: GraficoIA[];
 }
 
 //lo que se emite en vivo: igual que el de la IA, pero la respuesta final trae el organismo consultado
@@ -82,11 +85,13 @@ export class ConsultarAsistenteUseCase {
       preparada.inicio,
       respuesta.respuesta.length,
       respuesta.pasos,
+      respuesta.graficos,
     );
     return {
       respuesta: respuesta.respuesta,
       organismoId: preparada.consulta.organismoId,
       pasos: respuesta.pasos,
+      graficos: respuesta.graficos,
     };
   }
 
@@ -115,11 +120,15 @@ export class ConsultarAsistenteUseCase {
   ): AsyncGenerator<EventoAsistente> {
     //el último estado de cada paso, en el orden en que aparecieron
     const pasos = new Map<string, PasoIA>();
+    const graficos: GraficoIA[] = [];
     let longitudRespuesta = 0;
     try {
       for await (const evento of origen) {
         if (evento.tipo === 'paso') {
           pasos.set(evento.paso.id, evento.paso);
+          yield evento;
+        } else if (evento.tipo === 'grafico') {
+          graficos.push(evento.grafico);
           yield evento;
         } else if (evento.tipo === 'respuesta') {
           longitudRespuesta = evento.respuesta.length;
@@ -135,9 +144,12 @@ export class ConsultarAsistenteUseCase {
     } catch (error) {
       throw this.aHttp(error);
     } finally {
-      this.registrarResultado(preparada.inicio, longitudRespuesta, [
-        ...pasos.values(),
-      ]);
+      this.registrarResultado(
+        preparada.inicio,
+        longitudRespuesta,
+        [...pasos.values()],
+        graficos,
+      );
     }
   }
 
@@ -261,11 +273,13 @@ export class ConsultarAsistenteUseCase {
   }
 
   //en la bitácora solo cantidades: el texto, los datos y los motivos del modelo son contenido de rendiciones y no se
-  //pueden borrar de ahí. Cuenta solo los pasos que terminaron
+  //pueden borrar de ahí. Cuenta solo los pasos que terminaron. De los gráficos, solo la cantidad y los tipos: nunca
+  //títulos, categorías ni valores
   private registrarResultado(
     inicio: number,
     respuestaLongitud: number,
     pasos: PasoIA[],
+    graficos: GraficoIA[],
   ): void {
     const terminados = pasos.filter(
       (p) => p.accion === 'consulta_datos' && p.estado !== 'en_curso',
@@ -275,6 +289,8 @@ export class ConsultarAsistenteUseCase {
       duracionMs: Date.now() - inicio,
       consultasSql: terminados.length,
       consultasConError: terminados.filter((p) => p.estado === 'error').length,
+      graficos: graficos.length,
+      tiposGrafico: graficos.map((g) => g.tipo),
     });
   }
 }

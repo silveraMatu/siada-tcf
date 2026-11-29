@@ -242,6 +242,7 @@ describe('Asistente de IA (e2e)', () => {
         respuesta: 'Respuesta del servicio falso',
         organismoId,
         pasos: [],
+        graficos: [],
       });
       expect(recibidas).toHaveLength(1);
       expect(recibidas[0]?.headers['x-api-key']).toBe(CLAVE_IA);
@@ -386,6 +387,136 @@ describe('Asistente de IA (e2e)', () => {
     duracion_ms: null,
     parcial: false,
   };
+
+  const graficoServicio = {
+    id: 'c1',
+    tipo: 'barras',
+    titulo: 'Egresos frente a ingresos de la Municipalidad Secreta',
+    categorias: ['Enero', 'Febrero'],
+    series: [
+      { nombre: 'Egresos', valores: [1026300.75, 840540.4] },
+      { nombre: 'Ingresos', valores: [982450.75, 1231900.1] },
+    ],
+    parcial: false,
+  };
+
+  describe('gráficos del agente', () => {
+    it('la respuesta completa trae el gráfico tal como lo armó el servicio', async () => {
+      respuestaIA = {
+        status: 200,
+        cuerpo: {
+          respuesta: 'Listo',
+          pasos: [pasoServicio],
+          graficos: [graficoServicio],
+        },
+      };
+
+      const respuesta = await consultar({
+        pregunta: 'mostrame un gráfico',
+        organismoId,
+      }).expect(200);
+
+      expect(respuesta.body.graficos).toEqual([graficoServicio]);
+    });
+
+    it('sin gráficos la respuesta trae una lista vacía', async () => {
+      respuestaIA = { status: 200, cuerpo: { respuesta: 'Listo' } };
+
+      const respuesta = await consultar({
+        pregunta: 'hola',
+        organismoId,
+      }).expect(200);
+
+      expect(respuesta.body.graficos).toEqual([]);
+    });
+
+    it('la bitácora guarda solo cuántos gráficos y de qué tipo, nunca títulos ni valores', async () => {
+      respuestaIA = {
+        status: 200,
+        cuerpo: { respuesta: 'Listo', graficos: [graficoServicio] },
+      };
+      await consultar({ pregunta: 'hola', organismoId }).expect(200);
+
+      const evento = await ultimoEvento(auditor.usuarioId);
+
+      expect(evento.detalle).toMatchObject({
+        graficos: 1,
+        tiposGrafico: ['barras'],
+      });
+      const crudo = JSON.stringify(evento);
+      expect(crudo).not.toContain('Municipalidad Secreta');
+      expect(crudo).not.toContain('Enero');
+      expect(crudo).not.toContain('1026300');
+    });
+
+    it.each([
+      ['un campo de más', { ...graficoServicio, sql: 'SELECT 1' }],
+      ['un tipo que no existe', { ...graficoServicio, tipo: 'radar' }],
+      [
+        'una serie de otro largo',
+        {
+          ...graficoServicio,
+          series: [{ nombre: 'Egresos', valores: [1] }],
+        },
+      ],
+    ])('un gráfico con %s → 502', async (_caso, grafico) => {
+      respuestaIA = {
+        status: 200,
+        cuerpo: { respuesta: 'Listo', graficos: [grafico] },
+      };
+
+      await consultar({ pregunta: 'hola', organismoId }).expect(502);
+    });
+
+    it('en vivo, el gráfico llega justo después de su paso y antes de la respuesta', async () => {
+      flujoIA.partes = [
+        sse('paso', { ...pasoServicio, estado: 'en_curso', resultado: null }),
+        sse('paso', pasoServicio),
+        sse('grafico', graficoServicio),
+        sse('respuesta', { respuesta: 'Listo' }),
+        sse('fin', {}),
+      ];
+
+      const respuesta = await transmitir({
+        pregunta: 'mostrame un gráfico',
+        organismoId,
+      }).expect(200);
+
+      const eventos = parsearSse(respuesta.body as string);
+      expect(eventos.map((e) => e.evento)).toEqual([
+        'paso',
+        'paso',
+        'grafico',
+        'respuesta',
+        'fin',
+      ]);
+      expect(eventos[2]?.datos).toEqual(graficoServicio);
+      const evento = await ultimoEvento(auditor.usuarioId);
+      expect(evento.detalle).toMatchObject({
+        graficos: 1,
+        tiposGrafico: ['barras'],
+      });
+    });
+
+    it('en vivo, un gráfico mal formado corta el flujo con `error` y sin respuesta', async () => {
+      flujoIA.partes = [
+        sse('grafico', { ...graficoServicio, sql: 'SELECT 1' }),
+        sse('respuesta', { respuesta: 'Listo' }),
+        sse('fin', {}),
+      ];
+
+      const respuesta = await transmitir({
+        pregunta: 'hola',
+        organismoId,
+      }).expect(200);
+
+      const eventos = parsearSse(respuesta.body as string);
+      expect(eventos.map((e) => e.evento)).toEqual(['error']);
+      expect(JSON.stringify(eventos)).not.toContain('SELECT');
+      const evento = await ultimoEvento(auditor.usuarioId);
+      expect(evento).toMatchObject({ resultado: 'FALLO', codigo_http: 502 });
+    });
+  });
 
   describe('razonamiento del agente (respuesta completa)', () => {
     it('el auditor recibe los pasos en lenguaje natural, en orden y con los intentos fallidos', async () => {

@@ -10,6 +10,7 @@ import {
   AsistenteIAPort,
   type ConsultaIA,
   type EventoIA,
+  type GraficoIA,
   type PasoIA,
   type RespuestaIA,
 } from '../../../../application/ports/out/asistente-ia.port.js';
@@ -30,14 +31,50 @@ const PasoServicioSchema = z.object({
   parcial: z.boolean().default(false),
 });
 
+//el gráfico cruza la frontera de confianza: el esquema es estricto (sin campos de más) y un gráfico mal formado
+//invalida la respuesta entera, igual que un paso mal formado
+const GraficoServicioSchema = z
+  .strictObject({
+    id: z.string().min(1).max(100),
+    tipo: z.enum(['barras', 'torta', 'linea']),
+    titulo: z.string().min(1).max(120),
+    categorias: z.array(z.string().max(60)).min(1).max(50),
+    series: z
+      .array(
+        z.strictObject({
+          nombre: z.string().min(1).max(40),
+          valores: z.array(z.number()),
+        }),
+      )
+      .min(1)
+      .max(3),
+    parcial: z.boolean().default(false),
+  })
+  .refine(
+    (g) =>
+      g.series.every((s) => s.valores.length === g.categorias.length) &&
+      (g.tipo !== 'torta' || g.series.length === 1),
+    'Cada serie debe tener un valor por categoría y una torta lleva una sola serie',
+  );
+
 const RespuestaServicioSchema = z.object({
   respuesta: z.string(),
   pasos: z.array(PasoServicioSchema).default([]),
+  graficos: z.array(GraficoServicioSchema).default([]),
 });
 
 //datos de cada tipo de evento del flujo en vivo
 const PensandoSchema = z.object({ mensaje: z.string() });
 const RespuestaEnVivoSchema = z.object({ respuesta: z.string() });
+
+const aGraficoIA = (g: z.infer<typeof GraficoServicioSchema>): GraficoIA => ({
+  id: g.id,
+  tipo: g.tipo,
+  titulo: g.titulo,
+  categorias: g.categorias,
+  series: g.series.map((s) => ({ nombre: s.nombre, valores: s.valores })),
+  parcial: g.parcial,
+});
 
 const aPasoIA = (p: z.infer<typeof PasoServicioSchema>): PasoIA => ({
   id: p.id,
@@ -81,6 +118,7 @@ export class HttpAsistenteIAAdapter extends AsistenteIAPort {
     return {
       respuesta: valido.data.respuesta,
       pasos: valido.data.pasos.map(aPasoIA),
+      graficos: valido.data.graficos.map(aGraficoIA),
     };
   }
 
@@ -224,6 +262,11 @@ export class HttpAsistenteIAAdapter extends AsistenteIAPort {
       const v = PasoServicioSchema.safeParse(contenido);
       if (!v.success) throw invalido();
       return { tipo: 'paso', paso: aPasoIA(v.data) };
+    }
+    if (nombre === 'grafico') {
+      const v = GraficoServicioSchema.safeParse(contenido);
+      if (!v.success) throw invalido();
+      return { tipo: 'grafico', grafico: aGraficoIA(v.data) };
     }
     if (nombre === 'respuesta') {
       const v = RespuestaEnVivoSchema.safeParse(contenido);

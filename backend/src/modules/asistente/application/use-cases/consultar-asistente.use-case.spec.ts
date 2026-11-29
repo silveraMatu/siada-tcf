@@ -25,6 +25,7 @@ import {
   AsistenteIAPort,
   type ConsultaIA,
   type EventoIA,
+  type GraficoIA,
   type PasoIA,
   type RespuestaIA,
 } from '../ports/out/asistente-ia.port.js';
@@ -42,6 +43,7 @@ class IAFalsa extends AsistenteIAPort {
   //falla al pedir la consulta (servicio caído o sin configurar)
   falla: Error | null = null;
   pasos: PasoIA[] = [];
+  graficos: GraficoIA[] = [];
   //lo que emite la consulta en vivo y, si se indica, el fallo a mitad del flujo (después de emitirlo todo)
   eventos: EventoIA[] = [];
   fallaEnFlujo: Error | null = null;
@@ -53,6 +55,7 @@ class IAFalsa extends AsistenteIAPort {
     return Promise.resolve({
       respuesta: 'Respuesta de prueba',
       pasos: this.pasos,
+      graficos: this.graficos,
     });
   }
 
@@ -221,6 +224,7 @@ describe('ConsultarAsistenteUseCase', () => {
 
     expect(resultado).toEqual({
       pasos: [],
+      graficos: [],
       respuesta: 'Respuesta de prueba',
       organismoId: ORGANISMO,
     });
@@ -498,6 +502,101 @@ describe('ConsultarAsistenteUseCase: razonamiento de la IA', () => {
     expect(Object.assign({}, ...actividad.detalles)).toMatchObject({
       consultasSql: 0,
       consultasConError: 0,
+    });
+  });
+});
+
+const graficoDemo: GraficoIA = {
+  id: 'c1',
+  tipo: 'barras',
+  titulo: 'Egresos frente a ingresos de la Municipalidad Secreta',
+  categorias: ['Enero', 'Febrero'],
+  series: [
+    { nombre: 'Egresos', valores: [1026300.75, 840540.4] },
+    { nombre: 'Ingresos', valores: [982450.75, 1231900.1] },
+  ],
+  parcial: false,
+};
+
+describe('ConsultarAsistenteUseCase: gráficos', () => {
+  it('devuelve al auditor los gráficos de la IA tal cual', async () => {
+    const { ia, useCase } = armar();
+    ia.graficos = [graficoDemo];
+
+    const resultado = await useCase.execute({
+      actor: auditor,
+      pregunta: 'x',
+      organismoId: ORGANISMO,
+    });
+
+    expect(resultado.graficos).toEqual([graficoDemo]);
+  });
+
+  it('la bitácora recibe solo la cantidad y los tipos: nunca títulos, categorías ni valores', async () => {
+    const { ia, actividad, useCase } = armar();
+    ia.graficos = [graficoDemo, { ...graficoDemo, id: 'c2', tipo: 'linea' }];
+
+    await useCase.execute({
+      actor: auditor,
+      pregunta: 'x',
+      organismoId: ORGANISMO,
+    });
+
+    const detalle = Object.assign({}, ...actividad.detalles) as Record<
+      string,
+      unknown
+    >;
+    expect(detalle).toMatchObject({
+      graficos: 2,
+      tiposGrafico: ['barras', 'linea'],
+    });
+    const crudo = JSON.stringify(detalle);
+    expect(crudo).not.toContain('Municipalidad Secreta');
+    expect(crudo).not.toContain('Enero');
+    expect(crudo).not.toContain('1026300');
+  });
+
+  it('sin gráficos la bitácora cuenta cero', async () => {
+    const { actividad, useCase } = armar();
+
+    await useCase.execute({
+      actor: auditor,
+      pregunta: 'x',
+      organismoId: ORGANISMO,
+    });
+
+    expect(Object.assign({}, ...actividad.detalles)).toMatchObject({
+      graficos: 0,
+      tiposGrafico: [],
+    });
+  });
+
+  it('en vivo reenvía el gráfico en su lugar y también lo cuenta en la bitácora', async () => {
+    const { ia, actividad, useCase } = armar();
+    ia.eventos = [
+      { tipo: 'paso', paso: pasoOk },
+      { tipo: 'grafico', grafico: graficoDemo },
+      { tipo: 'respuesta', respuesta: 'Listo' },
+    ];
+
+    const preparada = await useCase.preparar({
+      actor: auditor,
+      pregunta: 'x',
+      organismoId: ORGANISMO,
+    });
+    const recibidos: EventoAsistente[] = [];
+    for await (const evento of await useCase.transmitir(preparada))
+      recibidos.push(evento);
+
+    expect(recibidos.map((e) => e.tipo)).toEqual([
+      'paso',
+      'grafico',
+      'respuesta',
+    ]);
+    expect(recibidos[1]).toEqual({ tipo: 'grafico', grafico: graficoDemo });
+    expect(Object.assign({}, ...actividad.detalles)).toMatchObject({
+      graficos: 1,
+      tiposGrafico: ['barras'],
     });
   });
 });

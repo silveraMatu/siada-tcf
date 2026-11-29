@@ -16,7 +16,7 @@ export type EstadoPasoIA =
 export interface PasoIA {
   //id de la llamada: une el paso «en curso» con su resultado
   id: string;
-  //hoy solo 'consulta_datos'; queda como texto para sumar gráficos o tratamiento de datos
+  //hoy siempre 'consulta_datos' (también cuando arma un gráfico); queda como texto para sumar otras acciones
   accion: string;
   //lo que busca el modelo, en palabras
   descripcion: string;
@@ -32,16 +32,34 @@ export interface PasoIA {
   parcial: boolean;
 }
 
+export type TipoGraficoIA = 'barras' | 'torta' | 'linea';
+
+//un gráfico armado por el servicio de IA con lo que devolvió la base: el modelo elige el tipo y la consulta, nunca las cifras
+export interface GraficoIA {
+  //el mismo id que el paso que lo produjo
+  id: string;
+  tipo: TipoGraficoIA;
+  titulo: string;
+  categorias: string[];
+  //hasta 3 series, cada una con un valor por categoría
+  series: { nombre: string; valores: number[] }[];
+  //la consulta tenía más filas que el tope y el gráfico muestra solo las primeras
+  parcial: boolean;
+}
+
 export interface RespuestaIA {
   respuesta: string;
   //los pasos terminados, en orden; vacío si el modelo no consultó nada
   pasos: PasoIA[];
+  //los gráficos que pidió el auditor, en orden; vacío si no pidió ninguno
+  graficos: GraficoIA[];
 }
 
 //lo que va ocurriendo mientras el agente trabaja; el cierre normal es el fin del iterable
 export type EventoIA =
   | { tipo: 'pensando'; mensaje: string }
   | { tipo: 'paso'; paso: PasoIA }
+  | { tipo: 'grafico'; grafico: GraficoIA }
   | { tipo: 'respuesta'; respuesta: string };
 
 export abstract class AsistenteIAPort {

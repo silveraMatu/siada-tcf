@@ -61,7 +61,7 @@ export class AsistenteController {
   @ApiOperation({
     summary: 'Preguntarle al copiloto de IA sobre un organismo',
     description:
-      'El copiloto responde con los datos del organismo (consultas de solo lectura limitadas a ese organismo). `organismoId` es opcional: si falta se usa el único organismo asignado al auditor; si no tiene ninguno, el copiloto responde que no está auditando ningún organismo. `cuentaMensualId` ancla la consulta a una rendición del organismo. `pasos` cuenta, en lenguaje natural, qué hizo el copiloto para responder (nunca incluye SQL ni datos). Cada consulta es independiente (sin historial). Para ver los pasos mientras ocurren, usar `consultas/stream`.',
+      'El copiloto responde con los datos del organismo (consultas de solo lectura limitadas a ese organismo). `organismoId` es opcional: si falta se usa el único organismo asignado al auditor; si no tiene ninguno, el copiloto responde que no está auditando ningún organismo. `cuentaMensualId` ancla la consulta a una rendición del organismo. `pasos` cuenta, en lenguaje natural, qué hizo el copiloto para responder (nunca incluye SQL ni datos). `graficos` trae los gráficos que el auditor pidió, armados con los datos del organismo (vacío si no pidió ninguno). Cada consulta es independiente (sin historial). Para ver los pasos mientras ocurren, usar `consultas/stream`.',
   })
   @ApiResponse({
     status: 200,
@@ -101,7 +101,7 @@ export class AsistenteController {
   @ApiOperation({
     summary: 'Preguntarle al copiloto y ver su razonamiento mientras trabaja',
     description:
-      'Mismo pedido y mismos permisos que `consultas`, pero la respuesta es un flujo `text/event-stream` (Server-Sent Events). Hay que consumirlo con `fetch` y leer el cuerpo, no con `EventSource` (no permite POST ni el header Authorization). Eventos, en este orden: `pensando` {mensaje} (al empezar y entre pasos), `paso` {id, accion, descripcion, fuentes, estado, resultado, cantidadRegistros, duracionMs, parcial} (cada paso llega primero con estado `en_curso` y luego con el mismo `id` y su estado final), `respuesta` {respuesta, organismoId} y `fin` {}. Si algo falla una vez empezado el flujo llega `error` {mensaje} y se cierra. Las líneas que empiezan con `:` son keepalive. Los errores previos al flujo (400, 401, 403, 404, 502, 503) son respuestas HTTP normales. Si el cliente corta la conexión, el copiloto deja de trabajar. Los textos son planos (sin markdown) salvo `respuesta`, que puede traer markdown.',
+      'Mismo pedido y mismos permisos que `consultas`, pero la respuesta es un flujo `text/event-stream` (Server-Sent Events). Hay que consumirlo con `fetch` y leer el cuerpo, no con `EventSource` (no permite POST ni el header Authorization). Eventos, en este orden: `pensando` {mensaje} (al empezar y entre pasos), `paso` {id, accion, descripcion, fuentes, estado, resultado, cantidadRegistros, duracionMs, parcial} (cada paso llega primero con estado `en_curso` y luego con el mismo `id` y su estado final), `grafico` {id, tipo, titulo, categorias, series, parcial} (solo si el auditor pidió un gráfico; llega justo después del paso que lo armó y su `id` es el del paso), `respuesta` {respuesta, organismoId} y `fin` {}. Si algo falla una vez empezado el flujo llega `error` {mensaje} y se cierra. Las líneas que empiezan con `:` son keepalive. Los errores previos al flujo (400, 401, 403, 404, 502, 503) son respuestas HTTP normales. Si el cliente corta la conexión, el copiloto deja de trabajar. Los textos son planos (sin markdown) salvo `respuesta`, que puede traer markdown.',
   })
   @ApiResponse({
     status: 200,
@@ -156,7 +156,14 @@ export class AsistenteController {
     try {
       for await (const evento of eventos) {
         const { tipo, ...datos } = evento;
-        res.write(formatearSse(tipo, tipo === 'paso' ? evento.paso : datos));
+        //el paso y el gráfico viajan como el objeto mismo; el resto, con sus campos
+        const cuerpo =
+          evento.tipo === 'paso'
+            ? evento.paso
+            : evento.tipo === 'grafico'
+              ? evento.grafico
+              : datos;
+        res.write(formatearSse(tipo, cuerpo));
       }
       res.write(formatearSse('fin', {}));
     } catch {

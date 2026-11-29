@@ -86,7 +86,7 @@ describe('HttpAsistenteIAAdapter', () => {
   it('manda la API key y el cuerpo en snake_case a la ruta del chat y devuelve la respuesta', async () => {
     const respuesta = await adaptador().consultar(consulta);
 
-    expect(respuesta).toEqual({ respuesta: 'Listo', pasos: [] });
+    expect(respuesta).toEqual({ respuesta: 'Listo', pasos: [], graficos: [] });
     expect(recibido?.metodo).toBe('POST');
     expect(recibido?.ruta).toBe('/api/v1/agent/chat');
     expect(recibido?.headers['x-api-key']).toBe(CLAVE);
@@ -257,6 +257,117 @@ describe('HttpAsistenteIAAdapter: razonamiento en la respuesta completa', () => 
   });
 });
 
+const graficoServicio = {
+  id: 'c1',
+  tipo: 'barras',
+  titulo: 'Egresos frente a ingresos',
+  categorias: ['Enero', 'Febrero'],
+  series: [
+    { nombre: 'Egresos', valores: [100.5, 250] },
+    { nombre: 'Ingresos', valores: [300, 50.25] },
+  ],
+  parcial: false,
+};
+
+describe('HttpAsistenteIAAdapter: gráficos en la respuesta completa', () => {
+  let servidor: Server;
+  let url: string;
+  let cuerpoRespuesta: unknown;
+
+  beforeAll(async () => {
+    servidor = createServer((req, res) => {
+      req.resume();
+      req.on('end', () => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(cuerpoRespuesta));
+      });
+    });
+    await new Promise<void>((ok) => servidor.listen(0, '127.0.0.1', ok));
+    url = `http://127.0.0.1:${(servidor.address() as AddressInfo).port}`;
+  });
+
+  afterAll(async () => {
+    await new Promise((ok) => servidor.close(ok));
+  });
+
+  const consultar = () =>
+    new HttpAsistenteIAAdapter({
+      url,
+      apiKey: CLAVE,
+      timeoutMs: 2000,
+    }).consultar(consulta);
+
+  it('entrega los gráficos tal como los armó el servicio', async () => {
+    cuerpoRespuesta = { respuesta: 'Listo', graficos: [graficoServicio] };
+
+    expect((await consultar()).graficos).toEqual([graficoServicio]);
+  });
+
+  it('un servicio que no manda `graficos` (versión anterior) da una lista vacía', async () => {
+    cuerpoRespuesta = { respuesta: 'Listo' };
+
+    expect((await consultar()).graficos).toEqual([]);
+  });
+
+  it.each([
+    ['con un campo de más', { ...graficoServicio, sql: 'SELECT 1' }],
+    ['con un tipo que no existe', { ...graficoServicio, tipo: 'radar' }],
+    ['sin título', { ...graficoServicio, titulo: '' }],
+    [
+      'con una serie de otro largo que las categorías',
+      {
+        ...graficoServicio,
+        series: [{ nombre: 'Egresos', valores: [1] }],
+      },
+    ],
+    [
+      'con una serie con un campo de más',
+      {
+        ...graficoServicio,
+        series: [{ nombre: 'Egresos', valores: [1, 2], color: 'rojo' }],
+      },
+    ],
+    [
+      'con valores que no son números',
+      {
+        ...graficoServicio,
+        series: [{ nombre: 'Egresos', valores: ['1', '2'] }],
+      },
+    ],
+    [
+      'con más de 3 series',
+      {
+        ...graficoServicio,
+        series: ['a', 'b', 'c', 'd'].map((nombre) => ({
+          nombre,
+          valores: [1, 2],
+        })),
+      },
+    ],
+    [
+      'con más de 50 categorías',
+      {
+        ...graficoServicio,
+        categorias: Array.from({ length: 51 }, (_, i) => `C${i}`),
+        series: [{ nombre: 'A', valores: Array.from({ length: 51 }, () => 1) }],
+      },
+    ],
+    [
+      'con una torta de dos series',
+      { ...graficoServicio, tipo: 'torta' },
+    ],
+  ])(
+    'un gráfico %s es AsistenteNoDisponibleError: no se degrada en silencio',
+    async (_caso, grafico) => {
+      cuerpoRespuesta = { respuesta: 'Listo', graficos: [grafico] };
+
+      await expect(consultar()).rejects.toBeInstanceOf(
+        AsistenteNoDisponibleError,
+      );
+    },
+  );
+});
+
 type Guion = (string | { esperarMs: number })[];
 
 describe('HttpAsistenteIAAdapter: consulta en vivo (SSE)', () => {
@@ -363,6 +474,40 @@ describe('HttpAsistenteIAAdapter: consulta en vivo (SSE)', () => {
       tipo: 'paso',
       paso: { id: 'c1', cantidadRegistros: 1, duracionMs: 7 },
     });
+  });
+
+  it('entrega el evento `grafico` entre el paso y la respuesta', async () => {
+    guion = [
+      sse('paso', pasoServicio),
+      sse('grafico', graficoServicio),
+      sse('respuesta', { respuesta: 'Listo' }),
+      sse('fin', {}),
+    ];
+
+    const { eventos, error } = await leer(
+      await adaptador().iniciarConsultaEnVivo(consulta),
+    );
+
+    expect(error).toBeNull();
+    expect(eventos.map((e) => e.tipo)).toEqual([
+      'paso',
+      'grafico',
+      'respuesta',
+    ]);
+    expect(eventos[1]).toEqual({ tipo: 'grafico', grafico: graficoServicio });
+  });
+
+  it('un evento `grafico` mal formado corta con AsistenteNoDisponibleError', async () => {
+    guion = [
+      sse('grafico', { ...graficoServicio, sql: 'SELECT 1' }),
+      sse('fin', {}),
+    ];
+
+    const { error } = await leer(
+      await adaptador().iniciarConsultaEnVivo(consulta),
+    );
+
+    expect(error).toBeInstanceOf(AsistenteNoDisponibleError);
   });
 
   it('arma los eventos aunque lleguen partidos en cualquier punto, con comentarios y saltos \\r\\n', async () => {
