@@ -18,6 +18,7 @@ import { RaiModule } from './modules/rai/rai.module.js';
 import { RegistroActividadModule } from './modules/registro-actividad/registro-actividad.module.js';
 import { AuditoriaModule } from './modules/auditoria/auditoria.module.js';
 import { AsistenteModule } from './modules/asistente/asistente.module.js';
+import { PanelModule } from './modules/panel/panel.module.js';
 
 @Module({
   imports: [
@@ -44,6 +45,7 @@ import { AsistenteModule } from './modules/asistente/asistente.module.js';
     AuthModule,
     AuditoriaModule,
     AsistenteModule,
+    PanelModule,
   ],
   controllers: [],
   providers: [],

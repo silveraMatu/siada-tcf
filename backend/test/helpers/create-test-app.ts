@@ -21,6 +21,7 @@ import { RaiModule } from '../../src/modules/rai/rai.module.js';
 import { RegistroActividadModule } from '../../src/modules/registro-actividad/registro-actividad.module.js';
 import { AuditoriaModule } from '../../src/modules/auditoria/auditoria.module.js';
 import { AsistenteModule } from '../../src/modules/asistente/asistente.module.js';
+import { PanelModule } from '../../src/modules/panel/panel.module.js';
 
 //replica AppModule/main.ts: misma config y setup; solo cambian las entidades (autoLoadEntities en vez del glob, que Node no parsea fuera del build)
 export async function createTestApp(): Promise<{
@@ -54,6 +55,7 @@ export async function createTestApp(): Promise<{
       AuthModule,
       AuditoriaModule,
       AsistenteModule,
+      PanelModule,
     ],
   }).compile();
 

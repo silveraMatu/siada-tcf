@@ -220,6 +220,24 @@ export async function obtenerOrganismoInformeId(
   return creado.id;
 }
 
+//organismo propio del e2e del panel del juez: sus cuatro primeros meses de 2026 no los toca ningún otro spec
+export async function obtenerOrganismoPanelId(
+  dataSource: DataSource,
+): Promise<number> {
+  const nombre = '__E2E__ Organismo Panel';
+  const existente = await dataSource.query(
+    `SELECT id FROM organismos WHERE nombre = $1 LIMIT 1`,
+    [nombre],
+  );
+  if (existente.length) return existente[0].id;
+
+  const [creado] = await dataSource.query(
+    `INSERT INTO organismos (nombre, rubro, active) VALUES ($1, 'TURISMO', true) RETURNING id`,
+    [nombre],
+  );
+  return creado.id;
+}
+
 //organismo propio del e2e de las reglas del RACI: sus meses no los usa ningún otro spec
 export async function obtenerOrganismoReglasRaciId(
   dataSource: DataSource,
