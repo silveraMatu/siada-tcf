@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -68,17 +68,27 @@ function iniciarSesion(roles: Rol[] | null) {
 }
 
 /**
- * Abre la app en `ruta` con esa sesión y devuelve la ruta donde terminó. Espera a que el router se asiente: el panel y el
- * copiloto se cargan al entrar, así que una redirección hacia ellos termina después.
+ * Abre la app en `ruta` con esa sesión y devuelve la ruta donde terminó. El panel y el copiloto se cargan al entrar y el
+ * guard redirige en un efecto al montar la pantalla, así que el router puede estar «inactivo» un instante antes de la
+ * redirección: se espera a que la ruta no cambie durante unas lecturas seguidas.
  */
 async function abrir(ruta: string, roles: Rol[] | null): Promise<string> {
   iniciarSesion(roles);
   const router = createMemoryRouter(rutas, { initialEntries: [ruta] });
   render(<RouterProvider router={router} />);
-  await waitFor(() => {
-    expect(router.state.initialized).toBe(true);
-    expect(router.state.navigation.state).toBe('idle');
-  });
+
+  let anterior = '';
+  let iguales = 0;
+  const limite = Date.now() + 10_000;
+  while (Date.now() < limite) {
+    await act(() => new Promise((ok) => setTimeout(ok, 25)));
+    const actual = router.state.location.pathname;
+    const quieto =
+      router.state.initialized && router.state.navigation.state === 'idle';
+    iguales = quieto && actual === anterior ? iguales + 1 : 0;
+    anterior = actual;
+    if (iguales >= 3) break;
+  }
   return router.state.location.pathname;
 }
 
