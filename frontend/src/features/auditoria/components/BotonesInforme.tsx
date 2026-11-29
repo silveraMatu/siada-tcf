@@ -8,6 +8,8 @@ interface BotonesInformeProps {
   cuentaMensualId: number;
   /** Para el nombre accesible de cada botón: «Informe PDF de Municipalidad, Marzo 2026». */
   descripcion: string;
+  /** Qué formatos ofrece; el juez de trámite solo puede bajar el PDF (el anexo en Excel es del auditor). */
+  formatos?: readonly FormatoInforme[];
 }
 
 const FORMATOS: {
@@ -26,12 +28,14 @@ const FORMATOS: {
 export function BotonesInforme({
   cuentaMensualId,
   descripcion,
+  formatos = ['pdf', 'excel'],
 }: BotonesInformeProps) {
   const descargar = useDescargarInforme(cuentaMensualId);
 
   return (
     <div className="flex flex-wrap gap-2">
-      {FORMATOS.map(({ formato, etiqueta, icono: Icono }) => {
+      {FORMATOS.filter(({ formato }) => formatos.includes(formato)).map(
+        ({ formato, etiqueta, icono: Icono }) => {
         const bajando = descargar.isPending && descargar.variables === formato;
         return (
           <Button
@@ -47,7 +51,8 @@ export function BotonesInforme({
             {bajando ? 'Generando…' : etiqueta}
           </Button>
         );
-      })}
+        },
+      )}
     </div>
   );
 }

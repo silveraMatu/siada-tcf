@@ -42,6 +42,7 @@ describe('Sidebar según el rol', () => {
     sesion(['ADMIN']);
     renderSidebar();
     expect(enlaces()).toEqual([
+      'Panel de seguimiento',
       'Organismos',
       'Asignación de auditores',
       'Responsables',

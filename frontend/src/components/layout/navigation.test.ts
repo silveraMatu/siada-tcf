@@ -11,6 +11,7 @@ import {
 
 describe('rolesPermitidos', () => {
   it.each([
+    ['/panel', ['ADMIN', 'JUEZ_TRAMITE']],
     ['/organismos', ['ADMIN', 'JUEZ_TRAMITE']],
     ['/asignacion-auditores', ['ADMIN', 'JUEZ_TRAMITE']],
     ['/responsables', ['ADMIN']],
@@ -61,6 +62,7 @@ describe('filtrarNavegacion', () => {
 
   it('ADMIN ve gestión, auditoría y solicitudes, pero no la ingesta', () => {
     expect(rutasVisibles(['ADMIN'])).toEqual([
+      '/panel',
       '/organismos',
       '/asignacion-auditores',
       '/responsables',
@@ -71,8 +73,9 @@ describe('filtrarNavegacion', () => {
     ]);
   });
 
-  it('JUEZ_TRAMITE ve organismos, la asignación de auditores y la verificación de informes (el panel de auditoría es de AUDITOR y ADMIN)', () => {
+  it('JUEZ_TRAMITE ve el panel de seguimiento, los organismos, la asignación de auditores y la verificación de informes (la auditoría es de AUDITOR y ADMIN)', () => {
     expect(rutasVisibles(['JUEZ_TRAMITE'])).toEqual([
+      '/panel',
       '/organismos',
       '/asignacion-auditores',
       '/verificar-informe',
@@ -140,7 +143,8 @@ describe('puedeVer', () => {
 
 describe('rutaInicial', () => {
   it('lleva a la primera sección visible de cada rol', () => {
-    expect(rutaInicial(['ADMIN'])).toBe('/organismos');
+    expect(rutaInicial(['ADMIN'])).toBe('/panel');
+    expect(rutaInicial(['JUEZ_TRAMITE'])).toBe('/panel');
     expect(rutaInicial(['RESPONSABLE'])).toBe('/libro-banco');
     expect(rutaInicial(['AUDITOR'])).toBe('/auditoria');
     expect(rutaInicial(['SUPERVISOR'])).toBe('/actividad');

@@ -11,6 +11,8 @@ import { RegistroPage } from '@/features/auth/components/RegistroPage';
 import { RequireRole } from '@/features/auth/components/RequireRole';
 import { SoloSinSesion } from '@/features/auth/components/SoloSinSesion';
 import { ActividadPage } from '@/features/actividad/components/ActividadPage';
+import { DetalleOrganismoPage } from '@/features/panel/components/DetalleOrganismoPage';
+import { PanelJuezPage } from '@/features/panel/components/PanelJuezPage';
 import { AdminUsuariosPage } from '@/features/usuarios/components/AdminUsuariosPage';
 import { LandingPage } from '@/features/landing/components/LandingPage';
 import { LibroBancoPage } from '@/features/libro-banco/components/LibroBancoPage';
@@ -40,6 +42,10 @@ export const rutas: RouteObject[] = [
   {
     element: <DashboardLayout />,
     children: [
+      seccion('/panel', [
+        { path: 'panel', element: <PanelJuezPage /> },
+        { path: 'panel/organismos/:id', element: <DetalleOrganismoPage /> },
+      ]),
       seccion('/organismos', [
         { path: 'organismos', element: <OrganismosPage /> },
       ]),

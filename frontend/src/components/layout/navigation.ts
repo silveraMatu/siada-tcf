@@ -4,6 +4,7 @@ import {
   Building2,
   ClipboardCheck,
   FileSpreadsheet,
+  LayoutDashboard,
   ShieldCheck,
   UserCheck,
   UserCog,
@@ -30,6 +31,12 @@ export const navigationGroups: readonly NavGroup[] = [
   {
     label: 'Gestión',
     items: [
+      {
+        to: '/panel',
+        label: 'Panel de seguimiento',
+        icon: LayoutDashboard,
+        allowedRoles: ['ADMIN', 'JUEZ_TRAMITE'],
+      },
       {
         to: '/organismos',
         label: 'Organismos',

@@ -51,6 +51,22 @@ describe('BotonesInforme', () => {
     ).toBeTruthy();
   });
 
+  it('con formatos limitados ofrece solo esos (el juez de trámite no baja el Excel)', () => {
+    const client = new QueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <BotonesInforme
+          cuentaMensualId={5}
+          descripcion="Municipalidad de Pirané, Marzo 2026"
+          formatos={['pdf']}
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByRole('button', { name: /Informe PDF/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Anexo Excel/ })).toBeNull();
+  });
+
   it('al pedir el PDF lo baja y lo guarda con el nombre que manda el servidor', async () => {
     const blob = new Blob(['%PDF-']);
     vi.mocked(descargarInforme).mockResolvedValue({ blob, nombre: 'a.pdf' });

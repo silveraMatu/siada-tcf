@@ -21,6 +21,12 @@ vi.mock('@/features/auth/components/LoginPage', () => ({
 vi.mock('@/features/auth/components/RegistroPage', () => ({
   RegistroPage: () => <p>pantalla registro</p>,
 }));
+vi.mock('@/features/panel/components/PanelJuezPage', () => ({
+  PanelJuezPage: () => <p>pantalla panel de seguimiento</p>,
+}));
+vi.mock('@/features/panel/components/DetalleOrganismoPage', () => ({
+  DetalleOrganismoPage: () => <p>pantalla detalle de organismo</p>,
+}));
 vi.mock('@/features/organismos/components/OrganismosPage', () => ({
   OrganismosPage: () => <p>pantalla organismos</p>,
 }));
@@ -77,6 +83,8 @@ afterEach(() => {
 describe('rutas del panel', () => {
   describe('sin sesión', () => {
     it.each([
+      '/panel',
+      '/panel/organismos/3',
       '/organismos',
       '/asignacion-auditores',
       '/responsables',
@@ -102,6 +110,10 @@ describe('rutas del panel', () => {
 
   describe('con el rol correcto', () => {
     it.each([
+      ['/panel', 'JUEZ_TRAMITE', 'pantalla panel de seguimiento'],
+      ['/panel', 'ADMIN', 'pantalla panel de seguimiento'],
+      ['/panel/organismos/3', 'JUEZ_TRAMITE', 'pantalla detalle de organismo'],
+      ['/panel/organismos/3', 'ADMIN', 'pantalla detalle de organismo'],
       ['/organismos', 'ADMIN', 'pantalla organismos'],
       ['/organismos', 'JUEZ_TRAMITE', 'pantalla organismos'],
       ['/asignacion-auditores', 'JUEZ_TRAMITE', 'pantalla asignación'],
@@ -123,18 +135,21 @@ describe('rutas del panel', () => {
 
   describe('con un rol que no corresponde va a su primera sección', () => {
     it.each([
+      ['/panel', 'AUDITOR', '/auditoria'],
+      ['/panel', 'RESPONSABLE', '/libro-banco'],
+      ['/panel/organismos/3', 'SUPERVISOR', '/actividad'],
       ['/organismos', 'AUDITOR', '/auditoria'],
       ['/organismos', 'RESPONSABLE', '/libro-banco'],
-      ['/responsables', 'JUEZ_TRAMITE', '/organismos'],
+      ['/responsables', 'JUEZ_TRAMITE', '/panel'],
       ['/asignacion-auditores', 'AUDITOR', '/auditoria'],
       ['/asignacion-auditores', 'RESPONSABLE', '/libro-banco'],
-      ['/libro-banco', 'ADMIN', '/organismos'],
+      ['/libro-banco', 'ADMIN', '/panel'],
       ['/auditoria', 'RESPONSABLE', '/libro-banco'],
       ['/asistente', 'RESPONSABLE', '/libro-banco'],
-      ['/auditoria/cuenta/3', 'JUEZ_TRAMITE', '/organismos'],
+      ['/auditoria/cuenta/3', 'JUEZ_TRAMITE', '/panel'],
       ['/admin/usuarios', 'RESPONSABLE', '/libro-banco'],
       ['/admin/usuarios', 'AUDITOR', '/auditoria'],
-      ['/actividad', 'ADMIN', '/organismos'],
+      ['/actividad', 'ADMIN', '/panel'],
       ['/actividad', 'AUDITOR', '/auditoria'],
       ['/organismos', 'SUPERVISOR', '/actividad'],
     ] as const)('%s con rol %s termina en %s', (ruta, rol, destino) => {
@@ -146,7 +161,8 @@ describe('rutas del panel', () => {
     it.each([
       ['/login', 'RESPONSABLE', '/libro-banco'],
       ['/registro', 'AUDITOR', '/auditoria'],
-      ['/login', 'ADMIN', '/organismos'],
+      ['/login', 'ADMIN', '/panel'],
+      ['/login', 'JUEZ_TRAMITE', '/panel'],
       ['/login', 'SUPERVISOR', '/actividad'],
     ] as const)('%s lleva a un %s a %s', (ruta, rol, destino) => {
       expect(abrir(ruta, [rol])).toBe(destino);
