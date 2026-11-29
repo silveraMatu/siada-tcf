@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -67,11 +67,18 @@ function iniciarSesion(roles: Rol[] | null) {
   );
 }
 
-/** Abre la app en `ruta` con esa sesión y devuelve la ruta donde terminó. */
-function abrir(ruta: string, roles: Rol[] | null): string {
+/**
+ * Abre la app en `ruta` con esa sesión y devuelve la ruta donde terminó. Espera a que el router se asiente: el panel y el
+ * copiloto se cargan al entrar, así que una redirección hacia ellos termina después.
+ */
+async function abrir(ruta: string, roles: Rol[] | null): Promise<string> {
   iniciarSesion(roles);
   const router = createMemoryRouter(rutas, { initialEntries: [ruta] });
   render(<RouterProvider router={router} />);
+  await waitFor(() => {
+    expect(router.state.initialized).toBe(true);
+    expect(router.state.navigation.state).toBe('idle');
+  });
   return router.state.location.pathname;
 }
 
@@ -94,17 +101,17 @@ describe('rutas del panel', () => {
       '/asistente',
       '/admin/usuarios',
       '/actividad',
-    ])('%s lleva al login', (ruta) => {
-      expect(abrir(ruta, null)).toBe('/login');
+    ])('%s lleva al login', async (ruta) => {
+      expect(await abrir(ruta, null)).toBe('/login');
       expect(screen.getByText('pantalla login')).toBeTruthy();
     });
 
-    it('el login, el registro y la landing se ven sin sesión', () => {
-      expect(abrir('/login', null)).toBe('/login');
+    it('el login, el registro y la landing se ven sin sesión', async () => {
+      expect(await abrir('/login', null)).toBe('/login');
       cleanup();
-      expect(abrir('/registro', null)).toBe('/registro');
+      expect(await abrir('/registro', null)).toBe('/registro');
       cleanup();
-      expect(abrir('/', null)).toBe('/');
+      expect(await abrir('/', null)).toBe('/');
     });
   });
 
@@ -127,9 +134,10 @@ describe('rutas del panel', () => {
       ['/asistente', 'ADMIN', 'pantalla copiloto'],
       ['/admin/usuarios', 'ADMIN', 'pantalla usuarios'],
       ['/actividad', 'SUPERVISOR', 'pantalla bitácora'],
-    ] as const)('%s lo ve un %s', (ruta, rol, pantalla) => {
-      expect(abrir(ruta, [rol])).toBe(ruta);
-      expect(screen.getByText(pantalla)).toBeTruthy();
+    ] as const)('%s lo ve un %s', async (ruta, rol, pantalla) => {
+      expect(await abrir(ruta, [rol])).toBe(ruta);
+      // el panel y el copiloto se cargan al entrar
+      expect(await screen.findByText(pantalla)).toBeTruthy();
     });
   });
 
@@ -152,8 +160,8 @@ describe('rutas del panel', () => {
       ['/actividad', 'ADMIN', '/panel'],
       ['/actividad', 'AUDITOR', '/auditoria'],
       ['/organismos', 'SUPERVISOR', '/actividad'],
-    ] as const)('%s con rol %s termina en %s', (ruta, rol, destino) => {
-      expect(abrir(ruta, [rol])).toBe(destino);
+    ] as const)('%s con rol %s termina en %s', async (ruta, rol, destino) => {
+      expect(await abrir(ruta, [rol])).toBe(destino);
     });
   });
 
@@ -164,23 +172,23 @@ describe('rutas del panel', () => {
       ['/login', 'ADMIN', '/panel'],
       ['/login', 'JUEZ_TRAMITE', '/panel'],
       ['/login', 'SUPERVISOR', '/actividad'],
-    ] as const)('%s lleva a un %s a %s', (ruta, rol, destino) => {
-      expect(abrir(ruta, [rol])).toBe(destino);
+    ] as const)('%s lleva a un %s a %s', async (ruta, rol, destino) => {
+      expect(await abrir(ruta, [rol])).toBe(destino);
     });
 
-    it('un usuario sin ninguna sección visible no queda en bucle: va a la landing', () => {
-      expect(abrir('/organismos', [])).toBe('/');
+    it('un usuario sin ninguna sección visible no queda en bucle: va a la landing', async () => {
+      expect(await abrir('/organismos', [])).toBe('/');
       cleanup();
-      expect(abrir('/login', [])).toBe('/');
+      expect(await abrir('/login', [])).toBe('/');
     });
   });
 
-  it('una ruta inexistente va a la landing', () => {
-    expect(abrir('/no-existe', ['ADMIN'])).toBe('/');
+  it('una ruta inexistente va a la landing', async () => {
+    expect(await abrir('/no-existe', ['ADMIN'])).toBe('/');
   });
 
   it('si la sesión se cierra estando en una pantalla del panel, se pasa al login', async () => {
-    abrir('/libro-banco', ['RESPONSABLE']);
+    await abrir('/libro-banco', ['RESPONSABLE']);
     expect(screen.getByText('pantalla libro banco')).toBeTruthy();
 
     useAuthStore.setState({ token: null, user: null, isAuthenticated: false });

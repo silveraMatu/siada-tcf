@@ -2,7 +2,6 @@ import { Navigate, type RouteObject } from 'react-router-dom';
 
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { rolesPermitidos } from '@/components/layout/navigation';
-import { AsistentePage } from '@/features/asistente/components/AsistentePage';
 import { AuditarCuentaPage } from '@/features/auditoria/components/AuditarCuentaPage';
 import { VerificarInformePage } from '@/features/auditoria/components/VerificarInformePage';
 import { DashboardAuditorPage } from '@/features/auditoria/components/DashboardAuditorPage';
@@ -11,8 +10,6 @@ import { RegistroPage } from '@/features/auth/components/RegistroPage';
 import { RequireRole } from '@/features/auth/components/RequireRole';
 import { SoloSinSesion } from '@/features/auth/components/SoloSinSesion';
 import { ActividadPage } from '@/features/actividad/components/ActividadPage';
-import { DetalleOrganismoPage } from '@/features/panel/components/DetalleOrganismoPage';
-import { PanelJuezPage } from '@/features/panel/components/PanelJuezPage';
 import { AdminUsuariosPage } from '@/features/usuarios/components/AdminUsuariosPage';
 import { LandingPage } from '@/features/landing/components/LandingPage';
 import { LibroBancoPage } from '@/features/libro-banco/components/LibroBancoPage';
@@ -29,6 +26,7 @@ const seccion = (rutaDelMenu: string, rutas: RouteObject[]): RouteObject => ({
   children: rutas,
 });
 
+// Las pantallas con gráficos (el panel y el copiloto) se cargan al entrar: así Recharts no pesa en el resto de la app.
 export const rutas: RouteObject[] = [
   { path: '/', element: <LandingPage /> },
   {
@@ -43,8 +41,21 @@ export const rutas: RouteObject[] = [
     element: <DashboardLayout />,
     children: [
       seccion('/panel', [
-        { path: 'panel', element: <PanelJuezPage /> },
-        { path: 'panel/organismos/:id', element: <DetalleOrganismoPage /> },
+        {
+          path: 'panel',
+          lazy: async () => ({
+            Component: (await import('@/features/panel/components/PanelJuezPage'))
+              .PanelJuezPage,
+          }),
+        },
+        {
+          path: 'panel/organismos/:id',
+          lazy: async () => ({
+            Component: (
+              await import('@/features/panel/components/DetalleOrganismoPage')
+            ).DetalleOrganismoPage,
+          }),
+        },
       ]),
       seccion('/organismos', [
         { path: 'organismos', element: <OrganismosPage /> },
@@ -69,7 +80,14 @@ export const rutas: RouteObject[] = [
         { path: 'verificar-informe', element: <VerificarInformePage /> },
       ]),
       seccion('/asistente', [
-        { path: 'asistente', element: <AsistentePage /> },
+        {
+          path: 'asistente',
+          lazy: async () => ({
+            Component: (
+              await import('@/features/asistente/components/AsistentePage')
+            ).AsistentePage,
+          }),
+        },
       ]),
       seccion('/admin/usuarios', [
         { path: 'admin/usuarios', element: <AdminUsuariosPage /> },
