@@ -15,6 +15,7 @@
     "start:prod": "node dist/main",
     "crear-admin": "nest build && node dist/cli/crear-admin.js",
     "seed": "nest build && node dist/cli/seed.js",
+    "seed:panel": "nest build && node dist/cli/seed-panel.js",
     "lint": "oxlint --type-aware src/ test/",
     "test": "vitest run",
     "test:watch": "vitest",
