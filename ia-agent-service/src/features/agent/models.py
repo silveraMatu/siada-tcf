@@ -49,6 +49,35 @@ class PasoTraza(BaseModel):
     parcial: bool = False
 
 
+TipoGrafico = Literal["barras", "torta", "linea"]
+
+MAX_CATEGORIAS_GRAFICO: int = 50
+MAX_SERIES_GRAFICO: int = 3
+MAX_PORCIONES_TORTA: int = 12
+MAX_LARGO_TITULO: int = 120
+MAX_LARGO_SERIE: int = 40
+MAX_LARGO_CATEGORIA: int = 60
+
+
+class SerieGrafico(BaseModel):
+    nombre: str
+    valores: list[float]
+
+
+class Grafico(BaseModel):
+    """Un gráfico armado con lo que devolvió la base: el modelo elige el tipo y la consulta, nunca las cifras."""
+
+    # Id de la llamada a la herramienta que lo produjo: es el mismo id del paso de la traza.
+    id: str
+    tipo: TipoGrafico
+    titulo: str
+    categorias: list[str]
+    series: list[SerieGrafico]
+    # True si la consulta tenía más filas que el tope y el gráfico muestra solo las primeras.
+    parcial: bool = False
+
+
 class ConsultaAuditorOutput(BaseModel):
     respuesta: str
     pasos: list[PasoTraza] = Field(default_factory=list)
+    graficos: list[Grafico] = Field(default_factory=list)

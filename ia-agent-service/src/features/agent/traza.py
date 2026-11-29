@@ -95,46 +95,68 @@ def _unir(elementos: list[str]) -> str:
     return ", ".join(elementos[:-1]) + " y " + elementos[-1]
 
 
-def _texto_automatico(fuentes: list[str]) -> str:
+def _texto_automatico(fuentes: list[str], grafico: bool = False) -> str:
+    if grafico:
+        return (
+            f"Armando un gráfico con {_unir(fuentes)}"
+            if fuentes
+            else "Armando un gráfico con los datos del organismo"
+        )
     return f"Consultando {_unir(fuentes)}" if fuentes else "Consultando los datos del organismo"
 
 
-def sanear_motivo(motivo: object, fuentes: list[str]) -> str:
-    """El motivo del modelo si es lenguaje natural limpio; si no, un texto armado con las fuentes."""
-    automatico = _texto_automatico(fuentes)
-    if not isinstance(motivo, str):
-        return automatico
-    texto = " ".join(motivo.split())  # una sola línea
-    if not texto:
-        return automatico
+def sanear_texto(texto: object, alternativo: str, max_largo: int) -> str:
+    """Un texto que escribió el modelo, si es lenguaje natural limpio; si no, el `alternativo`.
+
+    Sirve para todo lo que el auditor ve y viene del modelo (motivo, título y series de un gráfico): con SQL,
+    símbolos técnicos, identificadores con guion bajo o enlaces se descarta entero.
+    """
+    if not isinstance(texto, str):
+        return alternativo
+    limpio = " ".join(texto.split())  # una sola línea
+    if not limpio:
+        return alternativo
     if (
-        _SIMBOLOS_TECNICOS.search(texto)
-        or _PALABRAS_SQL.search(texto)
-        or _FUNCIONES_SQL.search(texto)
-        or _IDENTIFICADOR.search(texto)
-        or _EXTERNO.search(texto)
+        _SIMBOLOS_TECNICOS.search(limpio)
+        or _PALABRAS_SQL.search(limpio)
+        or _FUNCIONES_SQL.search(limpio)
+        or _IDENTIFICADOR.search(limpio)
+        or _EXTERNO.search(limpio)
     ):
-        return automatico
-    if len(texto) > MAX_LARGO_MOTIVO:
-        texto = texto[:MAX_LARGO_MOTIVO].rsplit(" ", 1)[0].rstrip(",;:. ") + "…"
-    return texto[0].upper() + texto[1:]
+        return alternativo
+    if len(limpio) > max_largo:
+        limpio = limpio[:max_largo].rsplit(" ", 1)[0].rstrip(",;:. ") + "…"
+    return limpio[0].upper() + limpio[1:]
 
 
-def describir_llamada(argumentos: dict[str, Any]) -> tuple[str, list[str]]:
+def sanear_motivo(motivo: object, fuentes: list[str], grafico: bool = False) -> str:
+    """El motivo del modelo si es lenguaje natural limpio; si no, un texto armado con las fuentes."""
+    return sanear_texto(motivo, _texto_automatico(fuentes, grafico), MAX_LARGO_MOTIVO)
+
+
+def describir_llamada(
+    argumentos: dict[str, Any], grafico: bool = False
+) -> tuple[str, list[str]]:
     """(descripción, fuentes) de una llamada a la herramienta, a partir de lo que pidió el modelo."""
     query = argumentos.get("query")
     fuentes = fuentes_de(query) if isinstance(query, str) else []
-    return sanear_motivo(argumentos.get("motivo"), fuentes), fuentes
+    return sanear_motivo(argumentos.get("motivo"), fuentes, grafico), fuentes
 
 
-def resultado_en_palabras(estado: EstadoPaso, cantidad: int | None, parcial: bool) -> str | None:
+def resultado_en_palabras(
+    estado: EstadoPaso, cantidad: int | None, parcial: bool, grafico: bool = False
+) -> str | None:
     if estado == "en_curso":
         return None
     if estado == "error":
         return MENSAJE_PASO_FALLIDO
     total = cantidad or 0
     if estado == "sin_resultados" or total == 0:
-        return "No encontré registros"
+        return "No encontré datos para el gráfico" if grafico else "No encontré registros"
+    if grafico:
+        if parcial:
+            return f"Armé el gráfico con los primeros {total} datos"
+        return "Armé el gráfico con 1 dato" if total == 1 else f"Armé el gráfico con {total} datos"
     if parcial:
         return f"Encontré más de {total} registros; analicé los primeros {total}"
     return "Encontré 1 registro" if total == 1 else f"Encontré {total} registros"
@@ -147,32 +169,35 @@ def _paso(
     cantidad: int | None = None,
     duracion_ms: int | None = None,
     parcial: bool = False,
+    grafico: bool = False,
 ) -> dict[str, Any]:
-    descripcion, fuentes = describir_llamada(argumentos)
+    descripcion, fuentes = describir_llamada(argumentos, grafico)
     return {
         "id": id,
         "accion": ACCION_CONSULTA_DATOS,
         "descripcion": descripcion,
         "fuentes": fuentes,
         "estado": estado,
-        "resultado": resultado_en_palabras(estado, cantidad, parcial),
+        "resultado": resultado_en_palabras(estado, cantidad, parcial, grafico),
         "cantidad_registros": cantidad,
         "duracion_ms": duracion_ms,
         "parcial": parcial,
     }
 
 
-def paso_en_curso(id: str, argumentos: dict[str, Any]) -> dict[str, Any]:
+def paso_en_curso(id: str, argumentos: dict[str, Any], grafico: bool = False) -> dict[str, Any]:
     """El paso apenas el modelo decide consultar, antes de ejecutar nada."""
-    return _paso(id, argumentos, "en_curso")
+    return _paso(id, argumentos, "en_curso", grafico=grafico)
 
 
-def paso_fallido(id: str, argumentos: dict[str, Any]) -> dict[str, Any]:
+def paso_fallido(id: str, argumentos: dict[str, Any], grafico: bool = False) -> dict[str, Any]:
     """Un paso que no dejó resultado (la herramienta explotó o la llamada era inválida): sin ningún detalle."""
-    return _paso(id, argumentos, "error")
+    return _paso(id, argumentos, "error", grafico=grafico)
 
 
-def paso_publico(id: str, argumentos: dict[str, Any], artefacto: dict[str, Any]) -> dict[str, Any]:
+def paso_publico(
+    id: str, argumentos: dict[str, Any], artefacto: dict[str, Any], grafico: bool = False
+) -> dict[str, Any]:
     """El paso terminado, a partir del artefacto interno que dejó la herramienta (sin SQL ni datos)."""
     return _paso(
         id,
@@ -181,6 +206,7 @@ def paso_publico(id: str, argumentos: dict[str, Any], artefacto: dict[str, Any])
         artefacto.get("cantidad_registros"),
         artefacto.get("duracion_ms"),
         bool(artefacto.get("parcial", False)),
+        grafico,
     )
 
 

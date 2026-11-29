@@ -14,6 +14,8 @@ class AgentState(TypedDict):
     iteraciones: int
     # Traza de la ejecución: cada nodo devuelve solo los pasos nuevos y el reductor los acumula.
     pasos: Annotated[list[dict[str, Any]], operator.add]
+    # Gráficos que armó el agente: viajan aparte de la respuesta (el filtro de texto los rompería).
+    graficos: Annotated[list[dict[str, Any]], operator.add]
 
 
 class AgentInput(TypedDict):
@@ -24,3 +26,5 @@ class AgentOutput(TypedDict):
     respuesta_llm: str
     # Ausente si el modelo no consultó nada.
     pasos: list[dict[str, Any]]
+    # Ausente si el auditor no pidió ningún gráfico.
+    graficos: list[dict[str, Any]]

@@ -7,12 +7,13 @@ from langchain_core.runnables import RunnableConfig
 
 from core.config import settings
 from features.agent.agent import chat_auditor_graph
-from features.agent.models import ConsultaAuditorInput, ConsultaAuditorOutput, PasoTraza
+from features.agent.models import ConsultaAuditorInput, ConsultaAuditorOutput, Grafico, PasoTraza
+from features.agent.tools import NOMBRE_HERRAMIENTA_GRAFICO
 from features.agent.traza import filtrar_respuesta, paso_en_curso
 
 logger: logging.Logger = logging.getLogger(__name__)
 
-# Un evento del agente: {"evento": "pensando" | "paso" | "respuesta", "datos": {...}}.
+# Un evento del agente: {"evento": "pensando" | "paso" | "grafico" | "respuesta", "datos": {...}}.
 Evento = dict[str, Any]
 
 
@@ -38,7 +39,11 @@ class ChatAuditorService:
             for mensaje in reversed(salida.get("messages", [])):
                 if isinstance(mensaje, AIMessage):
                     return [
-                        paso_en_curso(str(llamada["id"]), llamada["args"])
+                        paso_en_curso(
+                            str(llamada["id"]),
+                            llamada["args"],
+                            llamada["name"] == NOMBRE_HERRAMIENTA_GRAFICO,
+                        )
                         for llamada in mensaje.tool_calls
                         if llamada.get("id")
                     ]
@@ -72,6 +77,12 @@ class ChatAuditorService:
                             "datos": PasoTraza.model_validate(paso).model_dump(),
                         }
                     if nodo == "tools":
+                        # Cada gráfico llega justo después del paso que lo produjo, antes de la respuesta.
+                        for grafico in salida.get("graficos", []):
+                            yield {
+                                "evento": "grafico",
+                                "datos": Grafico.model_validate(grafico).model_dump(),
+                            }
                         yield {"evento": "pensando", "datos": {"mensaje": "Analizando los resultados"}}
                     if "respuesta_llm" in salida:
                         respuesta = salida["respuesta_llm"]
@@ -87,13 +98,17 @@ class ChatAuditorService:
     async def consultar(self, input_data: ConsultaAuditorInput) -> ConsultaAuditorOutput:
         """Lo mismo que `consultar_en_vivo`, pero junta todo y devuelve el resultado completo."""
         pasos: dict[str, dict[str, Any]] = {}  # por id: el último estado de cada paso
+        graficos: list[dict[str, Any]] = []
         respuesta = ""
         async for evento in self.consultar_en_vivo(input_data):
             if evento["evento"] == "paso":
                 pasos[evento["datos"]["id"]] = evento["datos"]
+            elif evento["evento"] == "grafico":
+                graficos.append(evento["datos"])
             elif evento["evento"] == "respuesta":
                 respuesta = evento["datos"]["respuesta"]
         return ConsultaAuditorOutput(
             respuesta=respuesta,
             pasos=[PasoTraza.model_validate(p) for p in pasos.values()],
+            graficos=[Grafico.model_validate(g) for g in graficos],
         )

@@ -20,7 +20,7 @@ from features.agent.prompts import (
     construir_prompt_sql,
 )
 from features.agent.state import AgentInput, AgentOutput, AgentState
-from features.agent.tools import auditor_tools
+from features.agent.tools import NOMBRE_HERRAMIENTA_GRAFICO, auditor_tools
 from features.agent.traza import paso_fallido, paso_publico
 
 MENSAJE_SIN_ORGANISMO: str = (
@@ -108,16 +108,22 @@ async def ejecutar_tools(state: AgentState, config: RunnableConfig) -> dict[str,
         else {}
     )
     pasos: list[dict[str, Any]] = []
+    graficos: list[dict[str, Any]] = []
     for mensaje in mensajes:
         if not isinstance(mensaje, ToolMessage):
             continue
         llamada: dict[str, Any] = llamadas.get(mensaje.tool_call_id) or {}
         argumentos: dict[str, Any] = llamada.get("args") or {}
+        es_grafico = llamada.get("name") == NOMBRE_HERRAMIENTA_GRAFICO
         if isinstance(mensaje.artifact, dict):
-            pasos.append(paso_publico(mensaje.tool_call_id, argumentos, mensaje.artifact))
+            pasos.append(paso_publico(mensaje.tool_call_id, argumentos, mensaje.artifact, es_grafico))
+            grafico = mensaje.artifact.get("grafico")
+            if es_grafico and isinstance(grafico, dict):
+                # Mismo id que el paso: el cliente los une.
+                graficos.append({**grafico, "id": mensaje.tool_call_id})
         elif mensaje.status == "error":
-            pasos.append(paso_fallido(mensaje.tool_call_id, argumentos))
-    return {"messages": mensajes, "pasos": pasos}
+            pasos.append(paso_fallido(mensaje.tool_call_id, argumentos, es_grafico))
+    return {"messages": mensajes, "pasos": pasos, "graficos": graficos}
 
 
 _builder: StateGraph[AgentState, None, AgentInput, AgentOutput] = StateGraph(
