@@ -124,4 +124,31 @@ describe('urlSegura', () => {
   ])('%s → %s', (entrada, salida) => {
     expect(urlSegura(entrada)).toBe(salida);
   });
+  it('muestra los gráficos de la respuesta entre el texto y el razonamiento', () => {
+    globalThis.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+    render(
+      <MensajeBurbuja
+        mensaje={{
+          ...respuesta('Los egresos de enero fueron mayores.'),
+          graficos: [
+            {
+              id: 'c1',
+              tipo: 'barras',
+              titulo: 'Egresos por mes',
+              categorias: ['Enero'],
+              series: [{ nombre: 'Egresos', valores: [10] }],
+              parcial: false,
+            },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Egresos por mes' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ver datos' })).toBeTruthy();
+  });
 });

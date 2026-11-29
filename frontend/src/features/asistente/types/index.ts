@@ -29,12 +29,31 @@ export interface PasoRazonamiento {
   parcial: boolean;
 }
 
+export type TipoGrafico = 'barras' | 'torta' | 'linea';
+
+/**
+ * Un gráfico que el auditor pidió. Lo arma el servidor con lo que devolvió la base (el modelo elige el
+ * tipo y la consulta, nunca las cifras). Todos los textos son planos: se pintan tal cual, nunca como HTML.
+ */
+export interface GraficoAsistente {
+  /** El mismo id del paso que lo produjo. */
+  id: string;
+  tipo: TipoGrafico;
+  titulo: string;
+  categorias: string[];
+  /** De 1 a 3 series con un valor por categoría; una torta lleva una sola. */
+  series: { nombre: string; valores: number[] }[];
+  /** La consulta tenía más datos y el gráfico muestra solo los primeros. */
+  parcial: boolean;
+}
+
 export interface MensajeChat {
   id: string;
   rol: 'user' | 'assistant';
   /** Las respuestas del asistente pueden traer Markdown. */
   contenido: string;
   pasos?: PasoRazonamiento[];
+  graficos?: GraficoAsistente[];
   /** El mensaje del asistente es un aviso de falla o de cancelación, no una respuesta del modelo. */
   esError?: boolean;
 }
@@ -51,12 +70,15 @@ export interface RespuestaAsistente {
   organismoId: number | null;
   /** Solo los estados finales, en orden; `[]` si el modelo no consultó nada. */
   pasos: PasoRazonamiento[];
+  /** Los gráficos pedidos, en orden; `[]` si el auditor no pidió ninguno. */
+  graficos: GraficoAsistente[];
 }
 
 /** Eventos del stream `POST /asistente/consultas/stream`, ya validados. */
 export type EventoAsistente =
   | { tipo: 'pensando'; mensaje: string }
   | { tipo: 'paso'; paso: PasoRazonamiento }
+  | { tipo: 'grafico'; grafico: GraficoAsistente }
   | { tipo: 'respuesta'; respuesta: string; organismoId: number | null }
   | { tipo: 'fin' }
   | { tipo: 'error'; mensaje: string };

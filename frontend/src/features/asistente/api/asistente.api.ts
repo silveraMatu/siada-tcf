@@ -4,6 +4,7 @@ import { interpretarEvento, leerEventosSse } from '../lib/sse';
 import type {
   ConsultaAsistente,
   EventoAsistente,
+  GraficoAsistente,
   PasoRazonamiento,
   RespuestaAsistente,
 } from '../types';
@@ -106,6 +107,7 @@ export async function consultarAsistente(
 
     // cada paso llega dos veces con el mismo id: queda el último estado, en el orden en que apareció
     const pasos = new Map<string, PasoRazonamiento>();
+    const graficos = new Map<string, GraficoAsistente>();
     let respuesta: { texto: string; organismoId: number | null } | null = null;
 
     for await (const bruto of leerEventosSse(respuestaHttp.body)) {
@@ -114,6 +116,8 @@ export async function consultarAsistente(
       onEvento?.(evento);
 
       if (evento.tipo === 'paso') pasos.set(evento.paso.id, evento.paso);
+      else if (evento.tipo === 'grafico')
+        graficos.set(evento.grafico.id, evento.grafico);
       else if (evento.tipo === 'respuesta') {
         respuesta = {
           texto: evento.respuesta,
@@ -130,6 +134,7 @@ export async function consultarAsistente(
       respuesta: respuesta.texto,
       organismoId: respuesta.organismoId,
       pasos: [...pasos.values()],
+      graficos: [...graficos.values()],
     };
   } catch (error) {
     if (vencio) throw new ErrorAsistente(MENSAJE_SIN_RESPUESTA);

@@ -128,6 +128,7 @@ export function ChatCopiloto({
               rol: 'assistant',
               contenido: respuesta.respuesta,
               pasos: respuesta.pasos,
+              graficos: respuesta.graficos,
             },
           ]);
           // el panel pasa a la respuesta nueva, salvo que la persona ya haya elegido mirar otra

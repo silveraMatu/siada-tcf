@@ -44,6 +44,67 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+const GRAFICO = {
+  id: 'p1',
+  tipo: 'barras',
+  titulo: 'Egresos frente a ingresos',
+  categorias: ['Enero', 'Febrero'],
+  series: [{ nombre: 'Egresos', valores: [100.5, 250] }],
+  parcial: false,
+};
+
+describe('consultarAsistente: gráficos', () => {
+  it('junta los gráficos que llegan y los devuelve con la respuesta', async () => {
+    fetchFalso.mockResolvedValue(
+      sse(
+        ['paso', { ...PASO, estado: 'completado' }],
+        ['grafico', GRAFICO],
+        ['respuesta', { respuesta: 'Listo', organismoId: 1 }],
+        ['fin', {}],
+      ),
+    );
+    const eventos: EventoAsistente[] = [];
+
+    const resultado = await consultarAsistente(
+      { pregunta: 'mostrame un gráfico' },
+      { onEvento: (e) => eventos.push(e) },
+    );
+
+    expect(resultado.graficos).toEqual([GRAFICO]);
+    expect(eventos.map((e) => e.tipo)).toEqual([
+      'paso',
+      'grafico',
+      'respuesta',
+      'fin',
+    ]);
+  });
+
+  it('sin gráficos devuelve una lista vacía', async () => {
+    fetchFalso.mockResolvedValue(
+      sse(['respuesta', { respuesta: 'Listo', organismoId: 1 }], ['fin', {}]),
+    );
+
+    const resultado = await consultarAsistente({ pregunta: 'hola' });
+
+    expect(resultado.graficos).toEqual([]);
+  });
+
+  it('un gráfico mal formado se descarta pero la respuesta llega igual', async () => {
+    fetchFalso.mockResolvedValue(
+      sse(
+        ['grafico', { ...GRAFICO, tipo: 'radar' }],
+        ['respuesta', { respuesta: 'Listo', organismoId: 1 }],
+        ['fin', {}],
+      ),
+    );
+
+    const resultado = await consultarAsistente({ pregunta: 'hola' });
+
+    expect(resultado.graficos).toEqual([]);
+    expect(resultado.respuesta).toBe('Listo');
+  });
+});
+
 describe('consultarAsistente', () => {
   it('hace POST al stream con el JWT y el cuerpo, y arma la respuesta con el estado final de cada paso', async () => {
     fetchFalso.mockResolvedValue(

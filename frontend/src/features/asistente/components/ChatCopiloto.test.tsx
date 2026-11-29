@@ -32,6 +32,7 @@ const RESPUESTA: RespuestaAsistente = {
   respuesta: 'Se depositaron **$ 1.231.900,10**.',
   organismoId: 7,
   pasos: [PASO],
+  graficos: [],
 };
 
 function renderChat(

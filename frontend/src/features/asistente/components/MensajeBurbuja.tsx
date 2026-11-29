@@ -5,6 +5,7 @@ import remarkGfm from 'remark-gfm';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { MensajeChat } from '../types';
+import { GraficoMensaje } from './GraficoMensaje';
 import { plural } from '../lib/texto';
 import { urlSegura } from '../lib/urls';
 
@@ -124,6 +125,9 @@ export function MensajeBurbuja({
               {mensaje.contenido}
             </ReactMarkdown>
           </div>
+          {mensaje.graficos?.map((grafico) => (
+            <GraficoMensaje key={grafico.id} grafico={grafico} />
+          ))}
           {mensaje.pasos && mensaje.pasos.length > 0 && onVerRazonamiento && (
             <button
               type="button"

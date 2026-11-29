@@ -16,6 +16,8 @@ interface Props {
   etiquetaTotal?: string;
   etiquetaCategoria?: string;
   altura?: number;
+  /** Con `false` no se agrega la tabla para lectores de pantalla (la tabla visible ya está en pantalla). */
+  tablaAccesible?: boolean;
   className?: string;
 }
 
@@ -31,6 +33,7 @@ export function GraficoDona({
   etiquetaTotal,
   etiquetaCategoria,
   altura = 220,
+  tablaAccesible = true,
   className,
 }: Props) {
   const serie = datos.series[0];
@@ -86,13 +89,15 @@ export function GraficoDona({
           detalle: `${formatoValor(p.valor)} · ${porcentaje.format(p.porcentaje)}`,
         }))}
       />
-      <TablaDatosGrafico
-        datos={datos}
-        titulo={titulo}
-        etiquetaCategoria={etiquetaCategoria}
-        formatoValor={formatoValor}
-        className="sr-only"
-      />
+      {tablaAccesible && (
+        <TablaDatosGrafico
+          datos={datos}
+          titulo={titulo}
+          etiquetaCategoria={etiquetaCategoria}
+          formatoValor={formatoValor}
+          className="sr-only"
+        />
+      )}
     </figure>
   );
 }

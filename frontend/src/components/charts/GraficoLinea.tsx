@@ -20,6 +20,8 @@ interface Props {
   formatoValor?: FormatoValor;
   etiquetaCategoria?: string;
   altura?: number;
+  /** Con `false` no se agrega la tabla para lectores de pantalla (la tabla visible ya está en pantalla). */
+  tablaAccesible?: boolean;
   className?: string;
 }
 
@@ -31,6 +33,7 @@ export function GraficoLinea({
   formatoValor = formatearEntero,
   etiquetaCategoria,
   altura = 260,
+  tablaAccesible = true,
   className,
 }: Props) {
   const filas = datos.categorias.map((categoria, i) => {
@@ -103,13 +106,15 @@ export function GraficoLinea({
           }))}
         />
       )}
-      <TablaDatosGrafico
-        datos={datos}
-        titulo={titulo}
-        etiquetaCategoria={etiquetaCategoria}
-        formatoValor={formatoValor}
-        className="sr-only"
-      />
+      {tablaAccesible && (
+        <TablaDatosGrafico
+          datos={datos}
+          titulo={titulo}
+          etiquetaCategoria={etiquetaCategoria}
+          formatoValor={formatoValor}
+          className="sr-only"
+        />
+      )}
     </figure>
   );
 }

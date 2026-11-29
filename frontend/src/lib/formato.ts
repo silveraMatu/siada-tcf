@@ -26,3 +26,10 @@ export function formatearEntero(valor: number): string {
 export function formatearCompacto(valor: number): string {
   return compacto.format(valor);
 }
+
+const numero = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 });
+
+/** `1.234,5`: una cifra sin saber si son pesos o cantidades (los gráficos del agente). */
+export function formatearNumero(valor: number): string {
+  return numero.format(valor);
+}

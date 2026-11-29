@@ -1,4 +1,9 @@
-import type { EventoAsistente, PasoRazonamiento } from '../types';
+import type {
+  EventoAsistente,
+  GraficoAsistente,
+  PasoRazonamiento,
+  TipoGrafico,
+} from '../types';
 
 export interface EventoSse {
   evento: string;
@@ -92,6 +97,64 @@ function interpretarPaso(dato: unknown): PasoRazonamiento | null {
   };
 }
 
+const TIPOS_GRAFICO: readonly string[] = ['barras', 'torta', 'linea'];
+const MAX_SERIES = 3;
+const MAX_CATEGORIAS = 50;
+
+const esTexto = (valor: unknown): valor is string =>
+  typeof valor === 'string' && valor.length > 0;
+
+/**
+ * Un gráfico solo se acepta si es coherente (tipo conocido, una serie por columna con un valor finito por
+ * categoría): uno incompleto se descarta entero en vez de dibujar algo que no sea lo que el servidor armó.
+ */
+export function interpretarGrafico(dato: unknown): GraficoAsistente | null {
+  if (
+    !esObjeto(dato) ||
+    !esTexto(dato.id) ||
+    !esTexto(dato.titulo) ||
+    typeof dato.tipo !== 'string' ||
+    !TIPOS_GRAFICO.includes(dato.tipo) ||
+    !Array.isArray(dato.categorias) ||
+    !Array.isArray(dato.series)
+  ) {
+    return null;
+  }
+  const categorias = dato.categorias;
+  if (
+    categorias.length === 0 ||
+    categorias.length > MAX_CATEGORIAS ||
+    !categorias.every((c): c is string => typeof c === 'string')
+  ) {
+    return null;
+  }
+
+  const series: GraficoAsistente['series'] = [];
+  for (const serie of dato.series) {
+    if (
+      !esObjeto(serie) ||
+      !esTexto(serie.nombre) ||
+      !Array.isArray(serie.valores) ||
+      serie.valores.length !== categorias.length ||
+      !serie.valores.every((v) => typeof v === 'number' && Number.isFinite(v))
+    ) {
+      return null;
+    }
+    series.push({ nombre: serie.nombre, valores: serie.valores as number[] });
+  }
+  if (series.length === 0 || series.length > MAX_SERIES) return null;
+  if (dato.tipo === 'torta' && series.length !== 1) return null;
+
+  return {
+    id: dato.id,
+    tipo: dato.tipo as TipoGrafico,
+    titulo: dato.titulo,
+    categorias,
+    series,
+    parcial: dato.parcial === true,
+  };
+}
+
 /**
  * Convierte un evento crudo en uno tipado. Devuelve null si no es un evento que la interfaz conozca
  * o si su cuerpo viene mal formado: el servidor puede sumar tipos nuevos y no hay que romperse por eso.
@@ -113,6 +176,10 @@ export function interpretarEvento(bruto: EventoSse): EventoAsistente | null {
     case 'paso': {
       const paso = interpretarPaso(dato);
       return paso ? { tipo: 'paso', paso } : null;
+    }
+    case 'grafico': {
+      const grafico = interpretarGrafico(dato);
+      return grafico ? { tipo: 'grafico', grafico } : null;
     }
     case 'respuesta':
       return typeof dato.respuesta === 'string'

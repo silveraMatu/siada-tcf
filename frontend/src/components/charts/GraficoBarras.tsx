@@ -25,6 +25,8 @@ interface Props {
   etiquetaCategoria?: string;
   /** Alto en px; por defecto crece con la cantidad de categorías si es horizontal. */
   altura?: number;
+  /** Con `false` no se agrega la tabla para lectores de pantalla (la tabla visible ya está en pantalla). */
+  tablaAccesible?: boolean;
   className?: string;
 }
 
@@ -45,6 +47,7 @@ export function GraficoBarras({
   formatoValor = formatearEntero,
   etiquetaCategoria,
   altura,
+  tablaAccesible = true,
   className,
 }: Props) {
   const horizontal = orientacion === 'horizontal';
@@ -147,13 +150,15 @@ export function GraficoBarras({
           }))}
         />
       )}
-      <TablaDatosGrafico
-        datos={datos}
-        titulo={titulo}
-        etiquetaCategoria={etiquetaCategoria}
-        formatoValor={formatoValor}
-        className="sr-only"
-      />
+      {tablaAccesible && (
+        <TablaDatosGrafico
+          datos={datos}
+          titulo={titulo}
+          etiquetaCategoria={etiquetaCategoria}
+          formatoValor={formatoValor}
+          className="sr-only"
+        />
+      )}
     </figure>
   );
 }

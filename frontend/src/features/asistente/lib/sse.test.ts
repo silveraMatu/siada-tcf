@@ -145,3 +145,86 @@ describe('interpretarEvento', () => {
     expect(interpretarEvento({ evento: 'fin', datos: '[1]' })).toBeNull();
   });
 });
+
+describe('interpretarEvento: gráfico', () => {
+  const grafico = {
+    id: 'c1',
+    tipo: 'barras',
+    titulo: 'Egresos frente a ingresos',
+    categorias: ['Enero', 'Febrero'],
+    series: [
+      { nombre: 'Egresos', valores: [100.5, 250] },
+      { nombre: 'Ingresos', valores: [300, 50] },
+    ],
+    parcial: false,
+  };
+  const evento = (datos: unknown): EventoSse => ({
+    evento: 'grafico',
+    datos: JSON.stringify(datos),
+  });
+
+  it('interpreta un gráfico completo', () => {
+    expect(interpretarEvento(evento(grafico))).toEqual({
+      tipo: 'grafico',
+      grafico,
+    });
+  });
+
+  it('acepta los tres tipos y marca el parcial', () => {
+    for (const tipo of ['barras', 'linea']) {
+      expect(interpretarEvento(evento({ ...grafico, tipo }))).toMatchObject({
+        grafico: { tipo },
+      });
+    }
+    const torta = {
+      ...grafico,
+      tipo: 'torta',
+      series: [{ nombre: 'Rendiciones', valores: [3, 1] }],
+      parcial: true,
+    };
+    expect(interpretarEvento(evento(torta))).toMatchObject({
+      grafico: { tipo: 'torta', parcial: true },
+    });
+  });
+
+  it.each([
+    ['un tipo desconocido', { ...grafico, tipo: 'radar' }],
+    ['sin id', { ...grafico, id: undefined }],
+    ['sin título', { ...grafico, titulo: '' }],
+    ['sin categorías', { ...grafico, categorias: [] }],
+    [
+      'con más de 50 categorías',
+      {
+        ...grafico,
+        categorias: Array.from({ length: 51 }, (_, i) => `C${i}`),
+      },
+    ],
+    ['con una categoría que no es texto', { ...grafico, categorias: [1, 2] }],
+    ['sin series', { ...grafico, series: [] }],
+    [
+      'con más de 3 series',
+      {
+        ...grafico,
+        series: ['a', 'b', 'c', 'd'].map((nombre) => ({
+          nombre,
+          valores: [1, 2],
+        })),
+      },
+    ],
+    [
+      'con una serie de otro largo',
+      { ...grafico, series: [{ nombre: 'A', valores: [1] }] },
+    ],
+    [
+      'con valores no numéricos',
+      { ...grafico, series: [{ nombre: 'A', valores: ['1', '2'] }] },
+    ],
+    [
+      'con un valor infinito',
+      { ...grafico, series: [{ nombre: 'A', valores: [1, null] }] },
+    ],
+    ['una torta de dos series', { ...grafico, tipo: 'torta' }],
+  ])('descarta un gráfico %s', (_caso, datos) => {
+    expect(interpretarEvento(evento(datos))).toBeNull();
+  });
+});
