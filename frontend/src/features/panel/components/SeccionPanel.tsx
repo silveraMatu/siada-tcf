@@ -19,7 +19,7 @@ export function SeccionPanel({
   return (
     <section
       aria-label={titulo}
-      className={cn('space-y-4 rounded-xl border bg-card p-5 shadow-sm', className)}
+      className={cn('min-w-0 space-y-4 rounded-xl border bg-card p-5 shadow-sm', className)}
     >
       <header className="space-y-1">
         <h2 className="text-base font-semibold tracking-tight">{titulo}</h2>
