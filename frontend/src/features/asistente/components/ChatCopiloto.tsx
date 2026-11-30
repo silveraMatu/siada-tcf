@@ -22,14 +22,17 @@ import {
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useConsultarAsistente } from '../hooks/useConsultarAsistente';
+import { usePerfilOrganismo } from '../hooks/usePerfilOrganismo';
 import {
   MENSAJE_CANCELADO,
   esCancelacion,
   mensajeDeError,
 } from '../lib/errores';
+import { sugerenciasDesdePerfil } from '../lib/sugerencias-perfil';
 import type { MensajeChat } from '../types';
 import { MensajeBurbuja } from './MensajeBurbuja';
 import { PanelRazonamiento } from './PanelRazonamiento';
+import { PerfilOrganismoCard } from './PerfilOrganismoCard';
 
 export const MAX_PREGUNTA = 4000;
 /** Desde cuántos caracteres se muestra el contador, para no sumar ruido a una pregunta corta. */
@@ -83,6 +86,7 @@ export function ChatCopiloto({
   const etiquetaId = useId();
 
   const consulta = useConsultarAsistente();
+  const perfil = usePerfilOrganismo(organismoId).data;
   const isLoading = consulta.isPending;
 
   // El aviso de espera larga solo se muestra con una consulta en curso; `consultar` lo reinicia.
@@ -222,10 +226,13 @@ export function ChatCopiloto({
       ? 'Analizando los resultados…'
       : 'Analizando su pregunta…';
 
+  // sobre una rendición concreta las preguntas son las de siempre; sobre el organismo, las guía su historial
   const sugerencias =
     cuentaMensualId !== undefined
       ? SUGERENCIAS_RENDICION
-      : SUGERENCIAS_ORGANISMO;
+      : sugerenciasDesdePerfil(perfil, SUGERENCIAS_ORGANISMO);
+  const mostrarPerfil =
+    cuentaMensualId === undefined && perfil && perfil.rendicionesCerradas > 0;
   const ultimo = mensajes[mensajes.length - 1];
   const vacio = borrador.trim() === '';
 
@@ -302,6 +309,7 @@ export function ChatCopiloto({
                   . Podrá ver los pasos que siguió la IA para responder.
                 </p>
               </div>
+              {mostrarPerfil && <PerfilOrganismoCard perfil={perfil} />}
               <ul className="grid gap-2 sm:grid-cols-2">
                 {sugerencias.map((sugerencia) => (
                   <li key={sugerencia} className="flex">

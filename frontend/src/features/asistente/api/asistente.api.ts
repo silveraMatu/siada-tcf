@@ -6,6 +6,7 @@ import type {
   EventoAsistente,
   GraficoAsistente,
   PasoRazonamiento,
+  PerfilOrganismo,
   RespuestaAsistente,
 } from '../types';
 
@@ -143,4 +144,14 @@ export async function consultarAsistente(
     clearTimeout(temporizador);
     signal?.removeEventListener('abort', alAbortar);
   }
+}
+
+/** Lo que el copiloto sabe del organismo por su historial (auditor asignado o ADMIN); 403 si no es suyo. */
+export async function obtenerPerfilOrganismo(
+  organismoId: number,
+): Promise<PerfilOrganismo> {
+  const { data } = await api.get<PerfilOrganismo>('/asistente/perfil', {
+    params: { organismoId },
+  });
+  return data;
 }

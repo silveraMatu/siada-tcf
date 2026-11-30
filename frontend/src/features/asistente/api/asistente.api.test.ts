@@ -1,13 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { notificarSesionExpirada } from '@/lib/api';
+import { api, notificarSesionExpirada } from '@/lib/api';
 import { getToken } from '@/lib/auth-token';
 import type { EventoAsistente } from '../types';
-import { ErrorAsistente, consultarAsistente } from './asistente.api';
+import {
+  ErrorAsistente,
+  consultarAsistente,
+  obtenerPerfilOrganismo,
+} from './asistente.api';
 
 vi.mock('@/lib/auth-token', () => ({ getToken: vi.fn() }));
 vi.mock('@/lib/api', () => ({
-  api: { defaults: { baseURL: '/api/v1' } },
+  api: { defaults: { baseURL: '/api/v1' }, get: vi.fn() },
   notificarSesionExpirada: vi.fn(),
 }));
 
@@ -256,5 +260,22 @@ describe('consultarAsistente', () => {
     );
     controlador.abort();
     await expect(promesa).rejects.toMatchObject({ name: 'AbortError' });
+  });
+});
+
+describe('obtenerPerfilOrganismo', () => {
+  it('pide el perfil del organismo indicado y devuelve el cuerpo tal cual', async () => {
+    const perfil = {
+      rendicionesCerradas: 2,
+      hallazgosConfirmados: 3,
+      tendencia: 'MEJORA',
+      reglas: [],
+    };
+    vi.mocked(api.get).mockResolvedValue({ data: perfil });
+
+    await expect(obtenerPerfilOrganismo(7)).resolves.toEqual(perfil);
+    expect(api.get).toHaveBeenCalledWith('/asistente/perfil', {
+      params: { organismoId: 7 },
+    });
   });
 });

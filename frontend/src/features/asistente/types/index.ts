@@ -82,3 +82,30 @@ export type EventoAsistente =
   | { tipo: 'respuesta'; respuesta: string; organismoId: number | null }
   | { tipo: 'fin' }
   | { tipo: 'error'; mensaje: string };
+
+export type SenalRegla = 'REINCIDENTE' | 'SUELE_DESCARTARSE' | (string & {});
+
+export type TendenciaPerfil =
+  'MEJORA' | 'EMPEORA' | 'ESTABLE' | 'SIN_DATOS' | (string & {});
+
+export interface ReglaPerfil {
+  codigoRegla: string;
+  descripcion: string;
+  confirmados: number;
+  descartados: number;
+  /** Meses distintos en que se confirmaron hallazgos de la regla. */
+  meses: number;
+  senales: SenalRegla[];
+}
+
+/**
+ * Lo que el copiloto sabe de un organismo por su historial: conteos y señales calculados por el servidor de las
+ * auditorías cerradas. Nunca trae el texto de los motivos de descarte.
+ */
+export interface PerfilOrganismo {
+  rendicionesCerradas: number;
+  hallazgosConfirmados: number;
+  tendencia: TendenciaPerfil;
+  /** Solo las reglas con hallazgos, las más frecuentes primero. */
+  reglas: ReglaPerfil[];
+}

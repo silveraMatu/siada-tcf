@@ -2,19 +2,52 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ErrorAsistente, consultarAsistente } from '../api/asistente.api';
+import {
+  ErrorAsistente,
+  consultarAsistente,
+  obtenerPerfilOrganismo,
+} from '../api/asistente.api';
 import { MENSAJE_CANCELADO, MENSAJE_NO_DISPONIBLE } from '../lib/errores';
-import type { PasoRazonamiento, RespuestaAsistente } from '../types';
+import type {
+  PasoRazonamiento,
+  PerfilOrganismo,
+  RespuestaAsistente,
+} from '../types';
 import { ChatCopiloto } from './ChatCopiloto';
 
 vi.mock('../api/asistente.api', async (original) => ({
   ...(await original<typeof import('../api/asistente.api')>()),
   consultarAsistente: vi.fn(),
+  obtenerPerfilOrganismo: vi.fn(),
 }));
 
 const consultar = vi.mocked(consultarAsistente);
+const perfilMock = vi.mocked(obtenerPerfilOrganismo);
+
+const PERFIL_CON_HISTORIAL: PerfilOrganismo = {
+  rendicionesCerradas: 3,
+  hallazgosConfirmados: 5,
+  tendencia: 'EMPEORA',
+  reglas: [
+    {
+      codigoRegla: 'V3',
+      descripcion: 'Saldo de cuenta',
+      confirmados: 3,
+      descartados: 0,
+      meses: 3,
+      senales: ['REINCIDENTE'],
+    },
+  ],
+};
+
+const PERFIL_VACIO: PerfilOrganismo = {
+  rendicionesCerradas: 0,
+  hallazgosConfirmados: 0,
+  tendencia: 'SIN_DATOS',
+  reglas: [],
+};
 
 const PASO: PasoRazonamiento = {
   id: 'p1',
@@ -55,6 +88,10 @@ const enviar = () =>
   screen.getByRole('button', { name: 'Enviar' }) as HTMLButtonElement;
 const panel = () =>
   screen.getByRole('complementary', { name: 'Razonamiento de la IA' });
+
+beforeEach(() => {
+  perfilMock.mockResolvedValue(PERFIL_VACIO);
+});
 
 afterEach(() => {
   cleanup();
@@ -289,5 +326,88 @@ describe('ChatCopiloto', () => {
       expect(screen.queryByText(/Se depositaron/)).toBeNull(),
     );
     expect(screen.getByText('¿Qué quiere consultar?')).toBeTruthy();
+  });
+});
+
+describe('ChatCopiloto · perfil del organismo', () => {
+  it('con historial muestra lo que SIADA sabe del organismo y preguntas guiadas por él', async () => {
+    perfilMock.mockResolvedValue(PERFIL_CON_HISTORIAL);
+    renderChat({ organismoId: 7 });
+
+    expect(
+      await screen.findByRole('region', {
+        name: 'Lo que SIADA sabe de este organismo',
+      }),
+    ).toBeTruthy();
+    expect(perfilMock).toHaveBeenCalledWith(7);
+    expect(
+      screen.getByRole('button', {
+        name: /Saldo de cuenta \(V3\) se repitió en 3 meses/,
+      }),
+    ).toBeTruthy();
+  });
+
+  it('una pregunta guiada por el perfil se envía como cualquier otra', async () => {
+    perfilMock.mockResolvedValue(PERFIL_CON_HISTORIAL);
+    consultar.mockResolvedValue(RESPUESTA);
+    const user = renderChat({ organismoId: 7 });
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: /Graficame la reincidencia por regla/,
+      }),
+    );
+
+    expect(consultar).toHaveBeenCalledWith(
+      {
+        pregunta: 'Graficame la reincidencia por regla de este organismo.',
+        organismoId: 7,
+        cuentaMensualId: undefined,
+      },
+      expect.anything(),
+    );
+  });
+
+  it('sin auditorías cerradas no muestra la tarjeta y deja las preguntas de siempre', async () => {
+    renderChat({ organismoId: 7 });
+
+    expect(
+      await screen.findByRole('button', {
+        name: /En qué estado está cada rendición/,
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('region', {
+        name: 'Lo que SIADA sabe de este organismo',
+      }),
+    ).toBeNull();
+  });
+
+  it('sobre una rendición concreta no muestra la tarjeta ni cambia las preguntas', async () => {
+    perfilMock.mockResolvedValue(PERFIL_CON_HISTORIAL);
+    renderChat({ organismoId: 7, cuentaMensualId: 42 });
+
+    expect(
+      await screen.findByRole('button', {
+        name: /observaciones abiertas tiene esta rendición/,
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('region', {
+        name: 'Lo que SIADA sabe de este organismo',
+      }),
+    ).toBeNull();
+  });
+
+  it('si el perfil falla el chat sigue funcionando con las preguntas de siempre', async () => {
+    perfilMock.mockRejectedValue(new Error('caído'));
+    renderChat({ organismoId: 7 });
+
+    expect(
+      await screen.findByRole('button', {
+        name: /En qué estado está cada rendición/,
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
