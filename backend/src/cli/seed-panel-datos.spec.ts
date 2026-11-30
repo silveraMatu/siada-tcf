@@ -9,6 +9,7 @@ import { Raci } from '../modules/raci/domain/entities/raci.domain.js';
 import { TransaccionRaci } from '../modules/raci/domain/entities/transaccion-raci.domain.js';
 import { Rai } from '../modules/rai/domain/entities/rai.domain.js';
 import { TransaccionRai } from '../modules/rai/domain/entities/transaccion-rai.domain.js';
+import { armarPerfil } from '../modules/asistente/domain/perfil-organismo.js';
 import { EJERCICIO_SEED, type RendicionSeed } from './seed-datos.js';
 import {
   AUDITORES_PANEL,
@@ -117,11 +118,11 @@ describe('datos del seed del panel', () => {
 
   it('cada organismo repite sus meses sin saltos ni duplicados y deja datos para todos los estados', () => {
     for (const o of organismos) {
-      expect(o.meses.map((m) => m.mes)).toEqual(
-        o.meses.map((_, i) => i + 1),
-      );
+      expect(o.meses.map((m) => m.mes)).toEqual(o.meses.map((_, i) => i + 1));
     }
-    const estados = new Set(organismos.flatMap((o) => o.meses.map((m) => m.estado)));
+    const estados = new Set(
+      organismos.flatMap((o) => o.meses.map((m) => m.estado)),
+    );
     expect(estados).toEqual(
       new Set(['BORRADOR', 'PRESENTADA', 'EN_AUDITORIA', 'CERRADA']),
     );
@@ -133,7 +134,8 @@ describe('datos del seed del panel', () => {
         if (m.estado === 'CERRADA' || m.estado === 'EN_AUDITORIA') {
           expect(o.auditor).not.toBeNull();
         }
-        if (m.estado === 'CERRADA') expect(m.diasHastaCierre).toBeGreaterThan(0);
+        if (m.estado === 'CERRADA')
+          expect(m.diasHastaCierre).toBeGreaterThan(0);
         if (m.estado !== 'BORRADOR')
           expect(m.presentadaHaceDias).toBeGreaterThan(0);
       }
@@ -174,5 +176,84 @@ describe('datos del seed del panel', () => {
         }
       }
     }
+  });
+
+  describe('historia para el perfil del organismo y para la demostración', () => {
+    //lo que las auditorías cerradas de un organismo dejan por regla, a partir de lo que se siembra
+    function perfilSembrado(organismo: (typeof organismos)[number]) {
+      const cerradas = organismo.meses.filter((m) => m.estado === 'CERRADA');
+      const codigos = new Set(
+        cerradas.flatMap((m) => reglasEsperadas(m.errores)),
+      );
+      const reglas = [...codigos].map((codigoRegla) => {
+        const confirmados = cerradas.filter(
+          (m) =>
+            reglasEsperadas(m.errores).includes(codigoRegla) &&
+            !(m.descartar ?? []).includes(codigoRegla),
+        ).length;
+        const descartados = cerradas.filter((m) =>
+          (m.descartar ?? []).includes(codigoRegla),
+        ).length;
+        return { codigoRegla, confirmados, descartados, meses: confirmados };
+      });
+      const cierres = cerradas.map((m) => ({
+        ejercicioFiscal: EJERCICIO_SEED,
+        mes: m.mes,
+        confirmados: reglasEsperadas(m.errores).filter(
+          (r) => !(m.descartar ?? []).includes(r),
+        ).length,
+      }));
+      return armarPerfil(reglas, cierres);
+    }
+
+    it('Parques muestra las tres señales del perfil: una regla reincidente, otra que se descarta seguido y una tendencia', () => {
+      const perfil = perfilSembrado(organismos[0]!);
+      const senales = Object.fromEntries(
+        perfil.reglas.map((r) => [r.codigoRegla, r.senales]),
+      );
+
+      expect(senales.V3).toContain('REINCIDENTE');
+      expect(senales.F1).toContain('SUELE_DESCARTARSE');
+      expect(perfil.tendencia).toBe('MEJORA');
+    });
+
+    it('las rendiciones que quedan para auditar en vivo traen hallazgos, para que haya algo que revisar', () => {
+      const [parques, obras] = organismos;
+      for (const organismo of [parques!, obras!]) {
+        const pendiente = organismo.meses.find(
+          (m) => m.estado === 'PRESENTADA',
+        );
+        expect(pendiente, organismo.nombre).toBeDefined();
+        expect(reglasEsperadas(pendiente!.errores).length).toBeGreaterThan(0);
+      }
+    });
+
+    it('cada auditor con organismos tiene al menos una rendición presentada sin auditar', () => {
+      for (const indice of AUDITORES_PANEL.keys()) {
+        const suyas = organismos.filter((o) => o.auditor === indice);
+        expect(
+          suyas.some((o) => o.meses.some((m) => m.estado === 'PRESENTADA')),
+          AUDITORES_PANEL[indice].email,
+        ).toBe(true);
+      }
+    });
+
+    it('los importes cambian de un mes a otro y el gasto no es una copia escalada del ingreso', () => {
+      const parques = organismos[0]!;
+      const totales = parques.meses.map((m) => {
+        const banco = m.rendicion.librosBanco[0]!.transacciones;
+        return {
+          ingresos: banco.reduce((suma, t) => suma + t.depositos, 0),
+          egresos: banco.reduce((suma, t) => suma + t.retiro, 0),
+        };
+      });
+
+      expect(new Set(totales.map((t) => t.ingresos)).size).toBeGreaterThan(3);
+      expect(new Set(totales.map((t) => t.egresos)).size).toBeGreaterThan(3);
+      const razones = new Set(
+        totales.map((t) => (t.egresos / t.ingresos).toFixed(3)),
+      );
+      expect(razones.size).toBeGreaterThan(3);
+    });
   });
 });

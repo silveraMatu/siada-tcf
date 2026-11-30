@@ -79,8 +79,20 @@ export const MOTIVO_DESCARTE_PANEL =
 export const reglasEsperadas = (errores: ErroresSeed = {}): string[] =>
   Object.keys(errores).map((e) => REGLA_POR_ERROR[e as keyof ErroresSeed]);
 
-//los movimientos de un mes típico, a la escala del organismo: tres depósitos y tres egresos pagados con cheque
-function movimientosDelMes(escala: number, proveedor: string): MovimientoSeed[] {
+//cuánto varía cada mes del ejercicio respecto del típico, por separado para lo que entra y lo que sale: así el gasto y el
+//ingreso no son dos líneas paralelas y los gráficos tienen una evolución que contar
+const VARIACION_EGRESOS = [1.0, 0.92, 1.12, 1.25, 0.96, 1.05];
+const VARIACION_INGRESOS = [1.0, 1.03, 0.97, 1.06, 1.0, 1.1];
+
+//los movimientos de un mes típico, a la escala del organismo y con la variación del mes: tres depósitos y tres egresos
+//pagados con cheque
+function movimientosDelMes(
+  escalaOrganismo: number,
+  proveedor: string,
+  mes: number,
+): MovimientoSeed[] {
+  const escala = escalaOrganismo * (VARIACION_INGRESOS[mes - 1] ?? 1);
+  const escalaEgresos = escalaOrganismo * (VARIACION_EGRESOS[mes - 1] ?? 1);
   return [
     {
       libro: 0,
@@ -92,7 +104,7 @@ function movimientosDelMes(escala: number, proveedor: string): MovimientoSeed[] 
       libro: 0,
       dia: 7,
       concepto: 'Sueldos del mes',
-      retiro: pesos(610_000 * escala),
+      retiro: pesos(610_000 * escalaEgresos),
     },
     {
       libro: 0,
@@ -105,14 +117,14 @@ function movimientosDelMes(escala: number, proveedor: string): MovimientoSeed[] 
       libro: 0,
       dia: 16,
       concepto: proveedor,
-      retiro: pesos(214_999.99 * escala),
+      retiro: pesos(214_999.99 * escalaEgresos),
       cajaHaber: pesos(3_100),
     },
     {
       libro: 0,
       dia: 20,
       concepto: 'Servicios contratados',
-      retiro: pesos(118_000 * escala),
+      retiro: pesos(118_000 * escalaEgresos),
     },
     {
       libro: 0,
@@ -153,13 +165,17 @@ const caja = (movimientos: MovimientoSeed[]): number =>
 //encadena los meses del ejercicio: el saldo con el que abre cada uno es el que dejó el anterior, y el RACI y el RAI abren
 //con lo acumulado hasta ahí
 function armarOrganismo(definicion: OrganismoDefinido): OrganismoPanel {
-  const movimientos = movimientosDelMes(definicion.escala, definicion.proveedor);
   let saldo = definicion.saldoInicial;
   let cajaSaldo = definicion.cajaInicial;
   let egresos = 0;
   let ingresos = 0;
 
   const meses = definicion.meses.map((mes): MesPanel => {
+    const movimientos = movimientosDelMes(
+      definicion.escala,
+      definicion.proveedor,
+      mes.mes,
+    );
     const rendicion = armarRendicion({
       ejercicio: EJERCICIO_SEED,
       mes: mes.mes,
@@ -187,7 +203,8 @@ function armarOrganismo(definicion: OrganismoDefinido): OrganismoPanel {
 }
 
 //cinco organismos de rubros distintos, pensados para que cada gráfico del panel tenga algo que mostrar:
-// - Parques: una regla (V3) que se repite tres meses → reincidencia y el mayor importe en discrepancia
+// - Parques: una regla (V3) que se repite tres meses → reincidencia, y otra (F1) que el auditor descarta las tres veces →
+//   «se descarta seguido»; el mayor importe en discrepancia y la rendición con hallazgos que se audita en vivo
 // - Obras: cheques y saldos de caja mal cargados, y una auditoría que sigue en curso
 // - Hospital: casi todo en orden, con un solo hallazgo
 // - Escuela: meses limpios y un hallazgo descartado
@@ -214,7 +231,9 @@ export function organismosDelPanel(): OrganismoPanel[] {
           estado: 'CERRADA',
           presentadaHaceDias: 120,
           diasHastaCierre: 6,
-          errores: { bancoSaldo: { libro: 0, indice: 3, diferencia: pesos(8_000) } },
+          errores: {
+            bancoSaldo: { libro: 0, indice: 3, diferencia: pesos(8_000) },
+          },
         },
         {
           mes: 2,
@@ -235,10 +254,29 @@ export function organismosDelPanel(): OrganismoPanel[] {
           errores: {
             bancoSaldo: { libro: 0, indice: 4, diferencia: pesos(15_000) },
             cajaSaldo: { indice: 4, diferencia: pesos(2_500) },
+            fechaRaciMesAnterior: 1,
+          },
+          descartar: ['F1'],
+        },
+        {
+          mes: 4,
+          estado: 'CERRADA',
+          presentadaHaceDias: 45,
+          diasHastaCierre: 3,
+          errores: { fechaRaciMesAnterior: 1 },
+          descartar: ['F1'],
+        },
+        //la que se audita en vivo en la demostración: vuelve a fallar V3 (reincidencia) y suma un cheque que no está
+        //en el banco
+        {
+          mes: 5,
+          estado: 'PRESENTADA',
+          presentadaHaceDias: 12,
+          errores: {
+            bancoSaldo: { libro: 0, indice: 3, diferencia: pesos(9_000) },
+            chequeRaci: 1,
           },
         },
-        { mes: 4, estado: 'CERRADA', presentadaHaceDias: 45, diasHastaCierre: 3 },
-        { mes: 5, estado: 'PRESENTADA', presentadaHaceDias: 12 },
         { mes: 6, estado: 'BORRADOR' },
       ],
     }),
@@ -291,9 +329,16 @@ export function organismosDelPanel(): OrganismoPanel[] {
           mes: 4,
           estado: 'EN_AUDITORIA',
           presentadaHaceDias: 30,
-          errores: { bancoSaldo: { libro: 0, indice: 3, diferencia: pesos(5_000) } },
+          errores: {
+            bancoSaldo: { libro: 0, indice: 3, diferencia: pesos(5_000) },
+          },
         },
-        { mes: 5, estado: 'PRESENTADA', presentadaHaceDias: 3 },
+        {
+          mes: 5,
+          estado: 'PRESENTADA',
+          presentadaHaceDias: 3,
+          errores: { cajaSaldo: { indice: 4, diferencia: pesos(2_200) } },
+        },
       ],
     }),
     armarOrganismo({
@@ -311,8 +356,18 @@ export function organismosDelPanel(): OrganismoPanel[] {
       saldoInicial: pesos(3_200_000),
       cajaInicial: pesos(70_000),
       meses: [
-        { mes: 1, estado: 'CERRADA', presentadaHaceDias: 115, diasHastaCierre: 3 },
-        { mes: 2, estado: 'CERRADA', presentadaHaceDias: 90, diasHastaCierre: 2 },
+        {
+          mes: 1,
+          estado: 'CERRADA',
+          presentadaHaceDias: 115,
+          diasHastaCierre: 3,
+        },
+        {
+          mes: 2,
+          estado: 'CERRADA',
+          presentadaHaceDias: 90,
+          diasHastaCierre: 2,
+        },
         {
           mes: 3,
           estado: 'CERRADA',
@@ -338,7 +393,12 @@ export function organismosDelPanel(): OrganismoPanel[] {
       saldoInicial: pesos(900_000),
       cajaInicial: pesos(30_000),
       meses: [
-        { mes: 1, estado: 'CERRADA', presentadaHaceDias: 110, diasHastaCierre: 5 },
+        {
+          mes: 1,
+          estado: 'CERRADA',
+          presentadaHaceDias: 110,
+          diasHastaCierre: 5,
+        },
         {
           mes: 2,
           estado: 'CERRADA',
