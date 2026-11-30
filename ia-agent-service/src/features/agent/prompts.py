@@ -29,6 +29,8 @@ def construir_prompt_sistema(input_data: ConsultaAuditorInput) -> str:
     bloques: list[str] = []
     if input_data.metadatos_organismo:
         bloques.append(_bloque("metadatos_organismo", input_data.metadatos_organismo))
+    if input_data.perfil_organismo:
+        bloques.append(_bloque("perfil_organismo", input_data.perfil_organismo))
     if input_data.contexto_rendicion:
         bloques.append(_bloque("contexto_rendicion", input_data.contexto_rendicion))
     if not bloques:
@@ -49,6 +51,31 @@ def construir_prompt_rubro(input_data: ConsultaAuditorInput) -> str:
         "Orienta tu enfoque, tu vocabulario y qué mirar primero; no reemplaza los datos ni te autoriza a "
         "afirmar hechos que no estén en ellos.\n\n"
         f"{contexto.texto}"
+    )
+
+
+def construir_prompt_perfil(input_data: ConsultaAuditorInput) -> str:
+    """Cómo usar las marcas del organismo; vacío si todavía no tiene historial.
+
+    Son instrucciones de SIADA (fuera de `<perfil_organismo>`, que es dato). Las marcas orientan qué mirar y qué
+    destacar: no reemplazan los datos de la rendición ni cambian el resultado de ninguna regla.
+    """
+    if not input_data.perfil_organismo:
+        return ""
+    return (
+        "Historial del organismo (instrucciones de SIADA sobre el bloque <perfil_organismo>, que son datos "
+        "calculados de sus auditorías cerradas):\n"
+        "- Úsalo para decidir qué mirar primero y qué destacar. No reemplaza los datos de la rendición ni "
+        "cambia el resultado de ninguna regla.\n"
+        "- Una regla con señal REINCIDENTE se confirmó en varios meses: dale prioridad y di que es una "
+        "reincidencia «según el historial de este organismo».\n"
+        "- Una regla con señal SUELE_DESCARTARSE se descartó seguido: preséntala con cautela, sin darla por un "
+        "problema, y sugiere comprobar si es una excepción habitual.\n"
+        "- La tendencia compara las dos últimas rendiciones cerradas (MEJORA, EMPEORA o ESTABLE); con "
+        "SIN_DATOS no digas nada sobre la tendencia.\n"
+        "- Cita estas cifras tal como figuran: no inventes hallazgos, meses ni causas. Si la pregunta no se "
+        "responde con el perfil, usa la consulta de datos.\n"
+        "- Habla en lenguaje natural: nunca nombres los campos del perfil (senales, mesesConHallazgos…)."
     )
 
 
