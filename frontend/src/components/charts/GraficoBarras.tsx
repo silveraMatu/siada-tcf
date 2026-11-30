@@ -12,7 +12,12 @@ import { formatearCompacto, formatearEntero } from '@/lib/formato';
 import { LeyendaGrafico } from './LeyendaGrafico';
 import { TablaDatosGrafico } from './TablaDatosGrafico';
 import { TooltipGrafico } from './TooltipGrafico';
-import { colorSerie, type DatosGrafico, type FormatoValor } from './tipos';
+import {
+  colorSerie,
+  soloEnteros,
+  type DatosGrafico,
+  type FormatoValor,
+} from './tipos';
 
 interface Props {
   datos: DatosGrafico;
@@ -60,6 +65,7 @@ export function GraficoBarras({
   });
   const alto = altura ?? (horizontal ? Math.max(200, filas.length * 40 + 40) : 260);
   const ultima = datos.series.length - 1;
+  const enteros = soloEnteros(datos);
 
   return (
     <figure className={cn('space-y-3', className)}>
@@ -81,6 +87,7 @@ export function GraficoBarras({
                   type="number"
                   tick={EJE}
                   tickFormatter={formatearCompacto}
+                  allowDecimals={!enteros}
                   axisLine={false}
                   tickLine={false}
                 />
@@ -106,7 +113,8 @@ export function GraficoBarras({
                 <YAxis
                   tick={EJE}
                   tickFormatter={formatearCompacto}
-                  width={48}
+                  allowDecimals={!enteros}
+                  width={60}
                   axisLine={false}
                   tickLine={false}
                 />

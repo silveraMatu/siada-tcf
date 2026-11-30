@@ -23,3 +23,8 @@ export function colorSerie(indice: number): string {
 }
 
 export const COLOR_OTROS = 'hsl(var(--chart-otros))';
+
+/** Con cantidades enteras (hallazgos, rendiciones) el eje no debe marcar «0,8» ni «1,5». */
+export function soloEnteros(datos: DatosGrafico): boolean {
+  return datos.series.every((serie) => serie.valores.every(Number.isInteger));
+}

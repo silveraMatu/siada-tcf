@@ -12,7 +12,12 @@ import { formatearCompacto, formatearEntero } from '@/lib/formato';
 import { LeyendaGrafico } from './LeyendaGrafico';
 import { TablaDatosGrafico } from './TablaDatosGrafico';
 import { TooltipGrafico } from './TooltipGrafico';
-import { colorSerie, type DatosGrafico, type FormatoValor } from './tipos';
+import {
+  colorSerie,
+  soloEnteros,
+  type DatosGrafico,
+  type FormatoValor,
+} from './tipos';
 
 interface Props {
   datos: DatosGrafico;
@@ -36,6 +41,7 @@ export function GraficoLinea({
   tablaAccesible = true,
   className,
 }: Props) {
+  const enteros = soloEnteros(datos);
   const filas = datos.categorias.map((categoria, i) => {
     const fila: Record<string, string | number> = { categoria };
     datos.series.forEach((serie, s) => {
@@ -62,7 +68,8 @@ export function GraficoLinea({
             <YAxis
               tick={EJE}
               tickFormatter={formatearCompacto}
-              width={48}
+                  allowDecimals={!enteros}
+              width={60}
               axisLine={false}
               tickLine={false}
             />
