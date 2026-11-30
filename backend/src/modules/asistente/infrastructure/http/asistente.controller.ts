@@ -2,8 +2,10 @@ import {
   Body,
   Controller,
   HttpCode,
+  Get,
   HttpStatus,
   Post,
+  Query,
   Req,
   Res,
   UseGuards,
@@ -32,7 +34,12 @@ import {
   ConsultarAsistenteUseCase,
   MENSAJE_ASISTENTE_NO_DISPONIBLE,
 } from '../../application/use-cases/consultar-asistente.use-case.js';
+import { ObtenerPerfilOrganismoUseCase } from '../../application/use-cases/obtener-perfil-organismo.use-case.js';
 import { ConsultarAsistenteDto } from './dto/consultar-asistente.dto.js';
+import {
+  PerfilOrganismoDto,
+  PerfilOrganismoQueryDto,
+} from './dto/perfil-organismo.dto.js';
 import { RespuestaAsistenteDto } from './dto/respuesta-asistente.dto.js';
 import { formatearSse } from './sse.js';
 
@@ -52,8 +59,32 @@ const CODIGO_CLIENTE_SE_FUE = 499;
 export class AsistenteController {
   constructor(
     private readonly consultarAsistenteUseCase: ConsultarAsistenteUseCase,
+    private readonly obtenerPerfilUseCase: ObtenerPerfilOrganismoUseCase,
     private readonly registrador: ActividadRegistrador,
   ) {}
+
+  @Get('perfil')
+  @ApiOperation({
+    summary: 'Lo que el copiloto sabe de un organismo por su historial',
+    description:
+      'Las marcas que el copiloto recibe del organismo, calculadas de sus auditorías cerradas (solo la última ejecución de cada rendición): hallazgos confirmados y descartados por regla, meses en que se repitió cada una y la tendencia entre las dos últimas rendiciones. Solo lleva conteos y señales; nunca el texto de los motivos de descarte. No cambia el resultado de ninguna regla: orienta la atención del copiloto. Sin auditorías cerradas viene en cero.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Perfil del organismo',
+    type: PerfilOrganismoDto,
+  })
+  @ApiResponse({ status: 400, description: 'Falta organismoId o no es válido' })
+  @ApiResponse({ status: 404, description: 'El organismo no existe' })
+  async perfil(
+    @Query() query: PerfilOrganismoQueryDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<PerfilOrganismoDto> {
+    return this.obtenerPerfilUseCase.execute(
+      { usuarioId: usuario.id, roles: usuario.roles },
+      query.organismoId,
+    );
+  }
 
   @Post('consultas')
   @Registrar(AccionActividad.CONSULTA_IA)

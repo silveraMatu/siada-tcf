@@ -15,6 +15,12 @@ import { TipoLibro } from '../../../cuentas/domain/enums/tipo-libro.enum.js';
 import { OrganismoRepositoryPort } from '../../../organismos/application/ports/out/organismo-repository.port.js';
 import { Organismo } from '../../../organismos/domain/entities/organismo.domain.js';
 import { Rubro } from '../../../organismos/domain/enums/rubro.enum.js';
+import { PerfilOrganismoRepositoryPort } from '../ports/out/perfil-organismo-repository.port.js';
+import { PerfilOrganismoService } from '../services/perfil-organismo.service.js';
+import type {
+  FilaPerfilCierre,
+  FilaPerfilRegla,
+} from '../../domain/perfil-organismo.js';
 import { ContextoActividadPort } from '../../../registro-actividad/application/ports/out/contexto-actividad.port.js';
 import { Rol } from '../../../usuarios/domain/enums/rol.enum.js';
 import {
@@ -171,6 +177,23 @@ class CuentasFalso extends CuentaMensualRepositoryPort {
   }
 }
 
+class PerfilFalso extends PerfilOrganismoRepositoryPort {
+  consultadosOrganismos: number[] = [];
+  constructor(
+    private readonly filasReglas: FilaPerfilRegla[] = [],
+    private readonly filasCierres: FilaPerfilCierre[] = [],
+  ) {
+    super();
+  }
+  reglas(organismoId: number): Promise<FilaPerfilRegla[]> {
+    this.consultadosOrganismos.push(organismoId);
+    return Promise.resolve(this.filasReglas);
+  }
+  cierres(): Promise<FilaPerfilCierre[]> {
+    return Promise.resolve(this.filasCierres);
+  }
+}
+
 class ActividadFalsa extends ContextoActividadPort {
   detalles: Record<string, unknown>[] = [];
   organismos: number[] = [];
@@ -188,10 +211,18 @@ class ActividadFalsa extends ContextoActividadPort {
   }
 }
 
-function armar(opciones: { existentes?: number[]; asignados?: number[] } = {}) {
+function armar(
+  opciones: {
+    existentes?: number[];
+    asignados?: number[];
+    reglas?: FilaPerfilRegla[];
+    cierres?: FilaPerfilCierre[];
+  } = {},
+) {
   const ia = new IAFalsa();
   const cuentas = new CuentasFalso();
   const actividad = new ActividadFalsa();
+  const perfil = new PerfilFalso(opciones.reglas, opciones.cierres);
   const organismos = new OrganismosFalso(
     opciones.existentes ?? [ORGANISMO, OTRO_ORGANISMO],
     opciones.asignados ?? [ORGANISMO],
@@ -205,8 +236,9 @@ function armar(opciones: { existentes?: number[]; asignados?: number[] } = {}) {
       new ResponsableDelOrganismoService(undefined as never),
     ),
     actividad,
+    new PerfilOrganismoService(perfil),
   );
-  return { ia, cuentas, actividad, useCase };
+  return { ia, cuentas, actividad, perfil, useCase };
 }
 
 const auditor = { usuarioId: AUDITOR, roles: [Rol.AUDITOR] };
@@ -238,6 +270,7 @@ describe('ConsultarAsistenteUseCase', () => {
           activo: true,
         },
         contextoRendicion: null,
+        perfilOrganismo: null,
       },
     ]);
   });
@@ -293,6 +326,68 @@ describe('ConsultarAsistenteUseCase', () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
+  describe('perfil del organismo', () => {
+    const reglas = [
+      { codigoRegla: 'V3', confirmados: 3, descartados: 0, meses: 3 },
+    ];
+    const cierres = [
+      { ejercicioFiscal: 2026, mes: 1, confirmados: 2 },
+      { ejercicioFiscal: 2026, mes: 2, confirmados: 1 },
+    ];
+
+    it('la IA recibe las marcas calculadas del historial del organismo', async () => {
+      const { ia, useCase } = armar({ reglas, cierres });
+
+      await useCase.execute({
+        actor: auditor,
+        pregunta: 'x',
+        organismoId: ORGANISMO,
+      });
+
+      expect(ia.consultas[0]?.perfilOrganismo).toEqual({
+        rendicionesCerradas: 2,
+        hallazgosConfirmados: 3,
+        tendencia: 'MEJORA',
+        reglas: [
+          {
+            codigo: 'V3',
+            descripcion: 'Saldo de cuenta',
+            confirmados: 3,
+            descartados: 0,
+            mesesConHallazgos: 3,
+            senales: ['REINCIDENTE'],
+          },
+        ],
+      });
+    });
+
+    it('un organismo sin auditorías cerradas no manda perfil (el prompt queda como antes)', async () => {
+      const { ia, useCase } = armar();
+
+      await useCase.execute({
+        actor: auditor,
+        pregunta: 'x',
+        organismoId: ORGANISMO,
+      });
+
+      expect(ia.consultas[0]?.perfilOrganismo).toBeNull();
+    });
+
+    it('sin permiso no se calcula nada: el perfil de un organismo ajeno no se consulta', async () => {
+      const { perfil, useCase } = armar({ reglas, cierres });
+
+      await expect(
+        useCase.execute({
+          actor: auditor,
+          pregunta: 'x',
+          organismoId: OTRO_ORGANISMO,
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expect(perfil.consultadosOrganismos).toEqual([]);
+    });
+  });
+
   describe('sin organismoId en el pedido', () => {
     it('usa el único organismo asignado al auditor', async () => {
       const { ia, useCase } = armar({ asignados: [OTRO_ORGANISMO] });
@@ -321,6 +416,7 @@ describe('ConsultarAsistenteUseCase', () => {
           organismoId: null,
           metadatosOrganismo: null,
           contextoRendicion: null,
+          perfilOrganismo: null,
         },
       ]);
     });

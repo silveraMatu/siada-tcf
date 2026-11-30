@@ -63,7 +63,9 @@ export const GraficoAsistenteSchema = z.object({
     .describe('De 1 a 3 series; una torta lleva una sola'),
   parcial: z
     .boolean()
-    .describe('La consulta tenía más datos y el gráfico muestra solo los primeros'),
+    .describe(
+      'La consulta tenía más datos y el gráfico muestra solo los primeros',
+    ),
 });
 
 export const RespuestaAsistenteSchema = z.object({

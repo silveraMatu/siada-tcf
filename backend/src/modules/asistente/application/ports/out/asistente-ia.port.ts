@@ -6,6 +6,9 @@ export interface ConsultaIA {
   //datos para el prompt del modelo: nunca DNI, email ni contraseñas
   metadatosOrganismo: Record<string, unknown> | null;
   contextoRendicion: Record<string, unknown> | null;
+  //las marcas del organismo calculadas de su historial (conteos y señales, nunca texto libre); null si todavía no tiene
+  //auditorías cerradas
+  perfilOrganismo: Record<string, unknown> | null;
 }
 
 export type EstadoPasoIA =

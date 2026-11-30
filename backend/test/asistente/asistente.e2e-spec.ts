@@ -255,7 +255,46 @@ describe('Asistente de IA (e2e)', () => {
           activo: true,
         },
         contexto_rendicion: null,
+        //las marcas del historial las calcula el backend (otros specs pueden haber cerrado auditorías de este organismo)
+        perfil_organismo: expect.toSatisfy(
+          (valor: unknown) => valor === null || typeof valor === 'object',
+        ),
       });
+    });
+
+    it('las marcas que recibe la IA son las mismas que ve el auditor en su perfil, y nunca vienen del cliente', async () => {
+      const perfil = await api()
+        .get(`/api/v1/asistente/perfil?organismoId=${organismoId}`)
+        .set('Authorization', auditor.bearer)
+        .expect(200);
+
+      //el cliente intenta imponer su propio perfil: el esquema estricto no lo admite o lo ignora, nunca llega a la IA
+      await consultar({
+        pregunta: 'hola',
+        organismoId,
+        perfilOrganismo: { reglas: [{ codigo: 'V3', senales: ['inventado'] }] },
+      });
+      recibidas.length = 0;
+      await consultar({ pregunta: 'hola', organismoId }).expect(200);
+
+      const enviado = recibidas[0]?.cuerpo.perfil_organismo;
+      if (perfil.body.rendicionesCerradas === 0) {
+        expect(enviado).toBeNull();
+      } else {
+        expect(enviado).toEqual({
+          rendicionesCerradas: perfil.body.rendicionesCerradas,
+          hallazgosConfirmados: perfil.body.hallazgosConfirmados,
+          tendencia: perfil.body.tendencia,
+          reglas: perfil.body.reglas.map((r: Record<string, unknown>) => ({
+            codigo: r.codigoRegla,
+            descripcion: r.descripcion,
+            confirmados: r.confirmados,
+            descartados: r.descartados,
+            mesesConHallazgos: r.meses,
+            senales: r.senales,
+          })),
+        });
+      }
     });
 
     it('sin organismoId usa el único organismo asignado', async () => {

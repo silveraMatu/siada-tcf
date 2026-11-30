@@ -238,6 +238,24 @@ export async function obtenerOrganismoPanelId(
   return creado.id;
 }
 
+//organismo propio del e2e del perfil del asistente: sus auditorías cerradas se siembran por SQL y ningún otro spec lo toca
+export async function obtenerOrganismoPerfilId(
+  dataSource: DataSource,
+): Promise<number> {
+  const nombre = '__E2E__ Organismo Perfil';
+  const existente = await dataSource.query(
+    `SELECT id FROM organismos WHERE nombre = $1 LIMIT 1`,
+    [nombre],
+  );
+  if (existente.length) return existente[0].id;
+
+  const [creado] = await dataSource.query(
+    `INSERT INTO organismos (nombre, rubro, active) VALUES ($1, 'TURISMO', true) RETURNING id`,
+    [nombre],
+  );
+  return creado.id;
+}
+
 //organismo propio del e2e de las reglas del RACI: sus meses no los usa ningún otro spec
 export async function obtenerOrganismoReglasRaciId(
   dataSource: DataSource,

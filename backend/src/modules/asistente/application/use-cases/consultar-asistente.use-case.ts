@@ -26,6 +26,8 @@ import {
   type PasoIA,
   type RespuestaIA,
 } from '../ports/out/asistente-ia.port.js';
+import { perfilParaModelo } from '../../domain/perfil-organismo.js';
+import { PerfilOrganismoService } from '../services/perfil-organismo.service.js';
 
 export const MENSAJE_ASISTENTE_NO_DISPONIBLE =
   'El asistente no está disponible en este momento. Intente nuevamente.';
@@ -70,6 +72,7 @@ export class ConsultarAsistenteUseCase {
     private readonly cuentaMensualRepository: CuentaMensualRepositoryPort,
     private readonly accesoCuenta: AccesoCuentaService,
     private readonly actividad: ContextoActividadPort,
+    private readonly perfilOrganismo: PerfilOrganismoService,
   ) {}
 
   //consulta completa: devuelve la respuesta y todos sus pasos de una vez
@@ -171,6 +174,7 @@ export class ConsultarAsistenteUseCase {
           organismoId: null,
           metadatosOrganismo: null,
           contextoRendicion: null,
+          perfilOrganismo: null,
         },
       };
     }
@@ -195,6 +199,10 @@ export class ConsultarAsistenteUseCase {
       consulta.cuentaMensualId === undefined
         ? null
         : await this.contextoRendicion(organismoId, consulta.cuentaMensualId);
+    //las marcas del historial del organismo; se calculan después del permiso y nunca las manda el cliente
+    const perfil = perfilParaModelo(
+      await this.perfilOrganismo.obtener(organismoId),
+    );
 
     return {
       inicio,
@@ -207,6 +215,7 @@ export class ConsultarAsistenteUseCase {
           activo: organismo.active,
         },
         contextoRendicion,
+        perfilOrganismo: perfil,
       },
     };
   }

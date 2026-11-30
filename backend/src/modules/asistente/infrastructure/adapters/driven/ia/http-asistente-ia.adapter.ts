@@ -160,6 +160,7 @@ export class HttpAsistenteIAAdapter extends AsistenteIAPort {
           organismo_id: consulta.organismoId,
           metadatos_organismo: consulta.metadatosOrganismo,
           contexto_rendicion: consulta.contextoRendicion,
+          perfil_organismo: consulta.perfilOrganismo,
         }),
         signal: cancelacion ? AbortSignal.any([limite, cancelacion]) : limite,
       });

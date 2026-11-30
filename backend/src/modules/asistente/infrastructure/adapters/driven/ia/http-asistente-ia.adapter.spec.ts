@@ -17,6 +17,7 @@ const consulta: ConsultaIA = {
   organismoId: 1,
   metadatosOrganismo: { nombre: 'Demo' },
   contextoRendicion: null,
+  perfilOrganismo: null,
 };
 
 describe('HttpAsistenteIAAdapter', () => {
@@ -94,6 +95,7 @@ describe('HttpAsistenteIAAdapter', () => {
       pregunta: '¿Cuánto se depositó?',
       organismo_id: 1,
       metadatos_organismo: { nombre: 'Demo' },
+      perfil_organismo: null,
       contexto_rendicion: null,
     });
   });
@@ -352,10 +354,7 @@ describe('HttpAsistenteIAAdapter: gráficos en la respuesta completa', () => {
         series: [{ nombre: 'A', valores: Array.from({ length: 51 }, () => 1) }],
       },
     ],
-    [
-      'con una torta de dos series',
-      { ...graficoServicio, tipo: 'torta' },
-    ],
+    ['con una torta de dos series', { ...graficoServicio, tipo: 'torta' }],
   ])(
     'un gráfico %s es AsistenteNoDisponibleError: no se degrada en silencio',
     async (_caso, grafico) => {
